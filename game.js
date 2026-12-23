@@ -139,6 +139,7 @@
     totalAccuracy: 0,
     measurementsCount: 0,
     jawMm: 2.80,
+    targetJawMm: 2.80,
     minMm: 2.00,
     maxMm: 4.00,
     pointer: { x: 640, y: 360, active: false },
@@ -196,11 +197,14 @@
     return { x, y, w, h, scaleX, scaleW };
   }
 
+  function clampMm(val) {
+    return Math.max(state.minMm, Math.min(state.maxMm, val));
+  }
+
   function setJawFromBenchPointer(px) {
     const r = getBenchCaliperRect();
     const norm = Math.max(0, Math.min(1, (px - r.scaleX) / r.scaleW));
-    state.jawMm = state.minMm + norm * (state.maxMm - state.minMm);
-    readoutCurrent.textContent = `${state.jawMm.toFixed(2)} mm`;
+    state.targetJawMm = clampMm(state.minMm + norm * (state.maxMm - state.minMm));
   }
 
   function isInsideBenchCaliper(px, py) {
@@ -264,6 +268,7 @@
     state.particles = [];
     state.floatingTexts = [];
     state.jawMm = 2.80;
+    state.targetJawMm = 2.80;
 
     overlayMain.hidden = false;
     overlayInstructions.hidden = true;
@@ -400,8 +405,7 @@
 
   // --- Input Handling ---
   function adjustJaw(delta) {
-    state.jawMm = Math.max(state.minMm, Math.min(state.maxMm, state.jawMm + delta));
-    readoutCurrent.textContent = `${state.jawMm.toFixed(2)} mm`;
+    state.targetJawMm = clampMm(state.targetJawMm + delta);
   }
 
   canvas.addEventListener('pointermove', (e) => {
@@ -1095,6 +1099,18 @@
     state.caliper.x += (state.pointer.x - state.caliper.x) * lerp;
     state.caliper.y += (state.pointer.y - state.caliper.y) * lerp;
     state.caliper.pulse = Math.max(0, state.caliper.pulse - dt * 5);
+
+    // Continuous smooth jaw slider movement via held keys (strictly clamped)
+    const jawSpeed = 0.75; // mm per second
+    if (state.keys.has('ArrowUp') || state.keys.has('KeyE')) {
+      state.targetJawMm = clampMm(state.targetJawMm + jawSpeed * dt);
+    }
+    if (state.keys.has('ArrowDown') || state.keys.has('KeyQ')) {
+      state.targetJawMm = clampMm(state.targetJawMm - jawSpeed * dt);
+    }
+    const jawLerp = 1 - Math.exp(-16 * dt);
+    state.jawMm = clampMm(state.jawMm + (state.targetJawMm - state.jawMm) * jawLerp);
+    readoutCurrent.textContent = `${state.jawMm.toFixed(2)} mm`;
 
     // Update particles
     for (let i = state.particles.length - 1; i >= 0; i--) {
