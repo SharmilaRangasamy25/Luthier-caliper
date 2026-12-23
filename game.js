@@ -458,7 +458,7 @@
     state.mode = 'playing';
     state.battery = 100;
     state.batteryB = 100;
-    state.timeLeft = 90;
+    state.timeLeft = state.plateIndex === 1 ? 75 : state.plateIndex >= 2 ? 60 : 90;
     state.nodeResults = [];
     delete btnPlay.dataset.action;
     overlayMain.hidden = false;
@@ -1591,10 +1591,11 @@
     ctx.stroke();
 
     // Header tag
+    const laneTag = state.plateIndex >= 1 ? (state.nodeIndex % 2 === 0 ? ' · LANE A' : ' · LANE B') : '';
     ctx.fillStyle = '#d4a64a';
     ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(isFret ? 'INCOMING FRET BAR' : 'INCOMING SOUNDBOARD', x + 12, y + 18);
+    ctx.fillText((isFret ? 'INCOMING FRET BAR' : 'INCOMING SOUNDBOARD') + laneTag, x + 12, y + 18);
 
     // Visual part swatch
     const normW = (node.target - state.minMm) / (state.maxMm - state.minMm);
