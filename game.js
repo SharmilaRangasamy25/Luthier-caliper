@@ -494,6 +494,28 @@
     playPluck(392, 0.4, 0.11);
   }
 
+  function showGameOver(reason) {
+    state.mode = 'gameover';
+    overlayMain.hidden = false;
+    overlayInstructions.hidden = true;
+    overlayKicker.textContent = 'Workshop Halted';
+    overlayTitle.textContent = reason === 'battery' ? 'BATTERIES DEPLETED' : 'TIME EXPIRED';
+    overlaySubtitle.textContent = `Level ${state.plateIndex + 1} · ${getCurrentPlate().name}`;
+    overlayCopy.textContent =
+      reason === 'battery'
+        ? 'Both caliper batteries ran out of charge before all parts were sorted.'
+        : 'The workshop timer ran out before calibration was complete.';
+    levelList.hidden = true;
+    finalScoreEl.textContent = String(state.score);
+    finalAccuracyEl.textContent = `${Math.round(state.bestAccuracy)}%`;
+    overlayMetrics.hidden = false;
+    delete btnPlay.dataset.action;
+    btnPlay.textContent = 'Try Again';
+    overlay.classList.remove('hidden');
+    playPluck(220, 0.4, 0.14);
+    setTimeout(() => playPluck(165, 0.55, 0.12), 140);
+  }
+
   function showCompletion() {
     state.mode = 'complete';
     const avg = state.measurementsCount > 0
@@ -693,7 +715,7 @@
       e.preventDefault();
       if (state.mode === 'playing') attemptMeasurement();
       else if (state.mode === 'level_complete') startNextLevel();
-      else if (state.mode === 'title' || state.mode === 'complete') startGame();
+      else if (state.mode === 'title' || state.mode === 'complete' || state.mode === 'gameover') startGame();
     } else if (e.code === 'ArrowUp' || e.code === 'KeyE') {
       adjustJaw(0.05);
     } else if (e.code === 'ArrowDown' || e.code === 'KeyQ') {
@@ -1343,8 +1365,12 @@
         batteryWarned = false;
       }
 
-      if (state.timeLeft <= 0 || (state.battery <= 0 && state.batteryB <= 0)) {
-        showCompletion();
+      if (state.timeLeft <= 0) {
+        showGameOver('timer');
+        return;
+      }
+      if (state.battery <= 0 && state.batteryB <= 0) {
+        showGameOver('battery');
         return;
       }
       const secs = Math.max(0, Math.ceil(state.timeLeft));
