@@ -169,6 +169,8 @@
     timeLeft: 90,
     battery: 100,
     batteryB: 100,
+    stringHitCooldown: 0,
+    stringVibrate: 0,
     binFlash: { accept: 0, reject: 0, acceptColor: '#7ae08c', rejectColor: '#d06253' },
     bgCanvas: document.createElement('canvas'),
     bgDirty: true,
@@ -1347,6 +1349,7 @@
     state.caliper.pulse = Math.max(0, state.caliper.pulse - dt * 5);
     state.binFlash.accept = Math.max(0, state.binFlash.accept - dt * 3.5);
     state.binFlash.reject = Math.max(0, state.binFlash.reject - dt * 3.5);
+    checkStringCollisions(dt);
 
     // Continuous smooth jaw slider movement via held keys (strictly clamped)
     const canDash = (state.battery + state.batteryB) >= 5;
@@ -1801,11 +1804,96 @@
     ctx.restore();
   }
 
+  function getStringObstacles() {
+    if (state.plateIndex === 0) return []; // keep Level 1 calm & obstacle-free
+    const b = getPlateBounds();
+    const list = [
+      {
+        y: b.cy + Math.sin(state.time * 1.45) * b.h * 0.28,
+        x1: b.cx - b.w * 0.56,
+        x2: b.cx + b.w * 0.56,
+        color: '#e5c171',
+      },
+    ];
+    if (state.plateIndex >= 2) {
+      list.push({
+        y: b.cy + Math.cos(state.time * 1.9 + 1.1) * b.h * 0.30,
+        x1: b.cx - b.w * 0.56,
+        x2: b.cx + b.w * 0.56,
+        color: '#c9d1d6',
+      });
+    }
+    return list;
+  }
+
+  function checkStringCollisions(dt) {
+    state.stringHitCooldown = Math.max(0, state.stringHitCooldown - dt);
+    state.stringVibrate = Math.max(0, state.stringVibrate - dt * 2.4);
+    if (state.mode !== 'playing' || state.draggingSlider || state.stringHitCooldown > 0) return;
+
+    const obstacles = getStringObstacles();
+    for (const s of obstacles) {
+      const withinX = state.caliper.x >= s.x1 && state.caliper.x <= s.x2;
+      const distY = Math.abs(state.caliper.y - s.y);
+      if (withinX && distY < 10) {
+        state.stringHitCooldown = 0.75;
+        state.stringVibrate = 1;
+        state.streak = 0;
+        state.battery = Math.max(0, state.battery - 4);
+        playPluck(165, 0.35, 0.14);
+        spawnParticles(state.caliper.x, s.y, '#f0ca72', 12);
+        spawnFloatingText(state.caliper.x, s.y - 18, 'STRING TENSION!', '#d06253');
+        updateBatteryHUD();
+        break;
+      }
+    }
+  }
+
+  function drawStringObstacles() {
+    if (state.mode !== 'playing') return;
+    const obstacles = getStringObstacles();
+    if (!obstacles.length) return;
+
+    ctx.save();
+    for (const s of obstacles) {
+      const vib = state.stringVibrate > 0 ? Math.sin(state.time * 55) * 6 * state.stringVibrate : 0;
+
+      // Shadow
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y + 4);
+      ctx.quadraticCurveTo((s.x1 + s.x2) * 0.5, s.y + 4 + vib, s.x2, s.y + 4);
+      ctx.stroke();
+
+      // Tension guitar string
+      ctx.strokeStyle = state.stringVibrate > 0.2 ? '#ff8a6b' : s.color;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y);
+      ctx.quadraticCurveTo((s.x1 + s.x2) * 0.5, s.y + vib, s.x2, s.y);
+      ctx.stroke();
+
+      // Brass anchor pegs on both ends
+      for (const px of [s.x1, s.x2]) {
+        ctx.fillStyle = '#3b2413';
+        ctx.strokeStyle = '#d4a64a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(px, s.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function render() {
     drawWorkbenchBackground();
     drawSoundboardPlate();
     drawLevel2WorkshopOverlay();
     drawMeasurementNodes();
+    drawStringObstacles();
     drawEffects();
     if (state.mode === 'playing') {
       drawLevel1Guide();
