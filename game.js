@@ -12,6 +12,8 @@
   const hudIncorrect = document.getElementById('hud-incorrect');
   const hudBattery = document.getElementById('hud-battery');
   const hudBatteryFill = document.getElementById('hud-battery-fill');
+  const hudBatteryB = document.getElementById('hud-battery-b');
+  const hudBatteryBFill = document.getElementById('hud-battery-b-fill');
 
   const readoutTarget = document.getElementById('readout-target');
   const readoutCurrent = document.getElementById('readout-current');
@@ -166,6 +168,7 @@
     incorrectCount: 0,
     timeLeft: 90,
     battery: 100,
+    batteryB: 100,
     binFlash: { accept: 0, reject: 0, acceptColor: '#7ae08c', rejectColor: '#d06253' },
     bgCanvas: document.createElement('canvas'),
     bgDirty: true,
@@ -367,6 +370,18 @@
     }
   }
 
+  function updateBatteryHUD() {
+    const a = Math.max(0, Math.min(100, Math.round(state.battery)));
+    hudBattery.textContent = `${a}%`;
+    hudBatteryFill.style.width = `${a}%`;
+    hudBatteryFill.style.background = a > 50 ? '#69b578' : a > 20 ? '#e2a44c' : '#d06253';
+
+    const b = Math.max(0, Math.min(100, Math.round(state.batteryB)));
+    hudBatteryB.textContent = `${b}%`;
+    hudBatteryBFill.style.width = `${b}%`;
+    hudBatteryBFill.style.background = b > 50 ? '#69b578' : b > 20 ? '#e2a44c' : '#d06253';
+  }
+
   // --- UI Sync ---
   function syncHUD() {
     const plate = getCurrentPlate();
@@ -378,11 +393,7 @@
     hudTimer.classList.toggle('warn', secs <= 15);
     hudCorrect.textContent = String(state.correctCount);
     hudIncorrect.textContent = String(state.incorrectCount);
-    const batt = Math.max(0, Math.min(100, Math.round(state.battery)));
-    hudBattery.textContent = `${batt}%`;
-    hudBatteryFill.style.width = `${batt}%`;
-    hudBatteryFill.style.background =
-      batt > 50 ? '#69b578' : batt > 20 ? '#e2a44c' : '#d06253';
+    updateBatteryHUD();
     readoutTarget.textContent = `${node.target.toFixed(2)} mm`;
     readoutCurrent.textContent = `${state.jawMm.toFixed(2)} mm`;
     readoutTol.textContent = `±${getNodeTolerance(plate, node).toFixed(2)} mm`;
@@ -407,6 +418,7 @@
     state.incorrectCount = 0;
     state.timeLeft = 90;
     state.battery = 100;
+    state.batteryB = 100;
     state.jawMm = 2.80;
     state.targetJawMm = 2.80;
     delete btnPlay.dataset.action;
@@ -443,6 +455,7 @@
     ensureAudio();
     state.mode = 'playing';
     state.battery = 100;
+    state.batteryB = 100;
     state.timeLeft = 90;
     state.nodeResults = [];
     delete btnPlay.dataset.action;
@@ -1278,24 +1291,33 @@
 
     if (state.mode === 'playing') {
       state.timeLeft = Math.max(0, state.timeLeft - dt);
-      const drainRate = state.plateIndex === 0 ? 0.4 : 0.85;
-      state.battery = Math.max(0, state.battery - dt * drainRate);
-      if (state.timeLeft <= 0 || state.battery <= 0) {
+      const isDashing =
+        (state.keys.has('ShiftLeft') || state.keys.has('ShiftRight')) &&
+        (state.battery > 0 || state.batteryB > 0);
+      const baseDrain = state.plateIndex === 0 ? 0.4 : 0.85;
+      const dashDrain = isDashing ? 11.0 : 0;
+
+      // Dual-battery drain: normal wear hits Battery A first, then Battery B;
+      // high-speed dashes drain whichever battery is active faster.
+      if (state.battery > 0) {
+        state.battery = Math.max(0, state.battery - dt * (baseDrain + dashDrain));
+      } else {
+        state.batteryB = Math.max(0, state.batteryB - dt * (baseDrain + dashDrain));
+      }
+
+      if (state.timeLeft <= 0 || (state.battery <= 0 && state.batteryB <= 0)) {
         showCompletion();
         return;
       }
       const secs = Math.max(0, Math.ceil(state.timeLeft));
       hudTimer.textContent = `${secs}s`;
       hudTimer.classList.toggle('warn', secs <= 15);
-      const batt = Math.max(0, Math.min(100, Math.round(state.battery)));
-      hudBattery.textContent = `${batt}%`;
-      hudBatteryFill.style.width = `${batt}%`;
-      hudBatteryFill.style.background =
-        batt > 50 ? '#69b578' : batt > 20 ? '#e2a44c' : '#d06253';
+      updateBatteryHUD();
     }
 
-    // Keyboard caliper movement
-    const speed = 320;
+    // Keyboard caliper movement (hold Shift for high-speed dash using battery)
+    const dashBoost = (state.keys.has('ShiftLeft') || state.keys.has('ShiftRight')) && (state.battery > 0 || state.batteryB > 0) ? 1.9 : 1;
+    const speed = 320 * dashBoost;
     let movedByKey = false;
     if (state.keys.has('KeyA') || state.keys.has('ArrowLeft')) {
       state.pointer.x -= speed * dt;
