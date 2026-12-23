@@ -14,14 +14,21 @@
   const readoutTol = document.getElementById('readout-tol');
 
   const overlay = document.getElementById('overlay');
+  const overlayMain = document.getElementById('overlay-main');
+  const overlayInstructions = document.getElementById('overlay-instructions');
   const overlayKicker = document.getElementById('overlay-kicker');
   const overlayTitle = document.getElementById('overlay-title');
+  const overlaySubtitle = document.getElementById('overlay-subtitle');
   const overlayCopy = document.getElementById('overlay-copy');
+  const levelList = document.getElementById('level-list');
   const overlayMetrics = document.getElementById('overlay-metrics');
   const finalScoreEl = document.getElementById('final-score');
   const finalAccuracyEl = document.getElementById('final-accuracy');
 
   const btnPlay = document.getElementById('btn-play');
+  const btnPlayFromHelp = document.getElementById('btn-play-from-help');
+  const btnInstructions = document.getElementById('btn-instructions');
+  const btnBack = document.getElementById('btn-back');
   const btnSound = document.getElementById('btn-sound');
   const btnRestart = document.getElementById('btn-restart');
 
@@ -235,6 +242,8 @@
     state.floatingTexts = [];
     state.jawMm = 2.80;
 
+    overlayMain.hidden = false;
+    overlayInstructions.hidden = true;
     overlay.classList.add('hidden');
     syncHUD();
     playPluck(330, 0.35, 0.10);
@@ -245,13 +254,17 @@
     const avg = state.measurementsCount > 0
       ? Math.round(state.totalAccuracy / state.measurementsCount)
       : 0;
+    overlayMain.hidden = false;
+    overlayInstructions.hidden = true;
     overlayKicker.textContent = 'Workshop Complete';
-    overlayTitle.textContent = 'All Plates Calibrated';
-    overlayCopy.textContent = `You inspected all ${PLATES.length} acoustic soundboards with an average precision of ${avg}%.`;
+    overlayTitle.textContent = 'ALL PLATES CALIBRATED';
+    overlaySubtitle.textContent = `Average Precision: ${avg}%`;
+    overlayCopy.textContent = `You inspected all ${PLATES.length} acoustic soundboards in the workshop.`;
+    levelList.hidden = true;
     finalScoreEl.textContent = String(state.score);
     finalAccuracyEl.textContent = `${Math.round(state.bestAccuracy)}%`;
     overlayMetrics.hidden = false;
-    btnPlay.textContent = 'Inspect Again';
+    btnPlay.textContent = 'Play Again';
     overlay.classList.remove('hidden');
     playPluck(523.25, 0.65, 0.14);
     setTimeout(() => playPluck(659.25, 0.7, 0.11), 110);
@@ -408,6 +421,15 @@
   });
 
   btnPlay.addEventListener('click', startGame);
+  btnPlayFromHelp.addEventListener('click', startGame);
+  btnInstructions.addEventListener('click', () => {
+    overlayMain.hidden = true;
+    overlayInstructions.hidden = false;
+  });
+  btnBack.addEventListener('click', () => {
+    overlayInstructions.hidden = true;
+    overlayMain.hidden = false;
+  });
   btnRestart.addEventListener('click', startGame);
   btnSound.addEventListener('click', () => {
     soundEnabled = !soundEnabled;

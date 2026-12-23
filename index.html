@@ -40,14 +40,53 @@
     <main class="stage-wrap">
       <canvas id="game-canvas" aria-label="Luthier Caliper acoustic workshop canvas"></canvas>
 
-      <!-- Start / Completion Overlay -->
+      <!-- Start / Instructions / Completion Overlay -->
       <div id="overlay" class="overlay">
-        <div class="overlay-card">
+        <div class="overlay-card" id="overlay-main">
+          <!-- Decorative brass caliper / rosette emblem -->
+          <div class="emblem" aria-hidden="true">
+            <svg viewBox="0 0 120 48" width="120" height="48" fill="none">
+              <line x1="8" y1="24" x2="42" y2="24" stroke="#d4a64a" stroke-width="1.5" stroke-linecap="round" opacity="0.7" />
+              <line x1="78" y1="24" x2="112" y2="24" stroke="#d4a64a" stroke-width="1.5" stroke-linecap="round" opacity="0.7" />
+              <circle cx="60" cy="24" r="14" stroke="#f0ca72" stroke-width="2" />
+              <circle cx="60" cy="24" r="9" stroke="#d4a64a" stroke-width="1" stroke-dasharray="3 2" />
+              <path d="M52 10 L60 22 L68 10" stroke="#f0ca72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="60" cy="24" r="2.5" fill="#f4ebd9" />
+            </svg>
+          </div>
+
           <p class="overlay-kicker" id="overlay-kicker">Acoustic Workshop</p>
-          <h2 id="overlay-title">Luthier Caliper</h2>
+          <h2 id="overlay-title">LUTHIER CALIPER</h2>
+          <p class="overlay-subtitle" id="overlay-subtitle">Precision Measurement Challenge</p>
           <p id="overlay-copy">
-            Slide the brass caliper to each glowing node on the soundboard, match the blueprint thickness, and lock your reading.
+            Calibrate three handcrafted acoustic soundboards using your brass dial caliper. Match each blueprint thickness within tolerance to earn the highest precision score.
           </p>
+
+          <!-- Level Information -->
+          <div class="level-list" id="level-list">
+            <div class="level-pill">
+              <span class="level-num">I</span>
+              <div class="level-meta">
+                <strong>Sitka Spruce Top</strong>
+                <span>4 nodes · ±0.14 mm</span>
+              </div>
+            </div>
+            <div class="level-pill">
+              <span class="level-num">II</span>
+              <div class="level-meta">
+                <strong>Flamed Maple Back</strong>
+                <span>4 nodes · ±0.10 mm</span>
+              </div>
+            </div>
+            <div class="level-pill">
+              <span class="level-num">III</span>
+              <div class="level-meta">
+                <strong>Western Red Cedar</strong>
+                <span>5 nodes · ±0.08 mm</span>
+              </div>
+            </div>
+          </div>
+
           <div class="overlay-metrics" id="overlay-metrics" hidden>
             <div>
               <span class="stat-label">Final Score</span>
@@ -58,7 +97,26 @@
               <strong id="final-accuracy">0%</strong>
             </div>
           </div>
-          <button id="btn-play" class="primary-btn" type="button">Begin Inspection</button>
+
+          <div class="overlay-actions">
+            <button id="btn-play" class="primary-btn" type="button">Play Game</button>
+            <button id="btn-instructions" class="secondary-btn" type="button">Instructions</button>
+          </div>
+        </div>
+
+        <!-- Instructions Sub-Card -->
+        <div class="overlay-card" id="overlay-instructions" hidden>
+          <p class="overlay-kicker">Workshop Guide</p>
+          <h2>How to Measure</h2>
+          <ul class="instructions-list">
+            <li><kbd>Move</kbd> / <kbd>WASD</kbd> Slide the brass caliper over the glowing target node.</li>
+            <li><kbd>Wheel</kbd> / <kbd>↑↓</kbd> / <kbd>Q E</kbd> Open or close the caliper jaw to match the blueprint thickness in <code>mm</code>.</li>
+            <li><kbd>Click</kbd> / <kbd>Space</kbd> Lock your measurement. Closer readings earn <strong>PERFECT</strong> or <strong>FINE</strong> bonuses and build your streak.</li>
+          </ul>
+          <div class="overlay-actions">
+            <button id="btn-back" class="secondary-btn" type="button">Back</button>
+            <button id="btn-play-from-help" class="primary-btn" type="button">Play Game</button>
+          </div>
         </div>
       </div>
     </main>
