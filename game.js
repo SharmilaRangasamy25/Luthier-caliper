@@ -60,12 +60,12 @@
       grainColor: 'rgba(92, 48, 16, 0.20)',
       tolerance: 0.10,
       nodes: [
-        { rx: -0.24, ry: -0.20, target: 3.40, tol: 0.11, label: 'Neck Block' },
-        { rx: 0.22, ry: -0.18, target: 3.15, tol: 0.10, label: 'Upper Bout' },
-        { rx: -0.26, ry: -0.01, target: 2.95, tol: 0.10, label: 'Waist Left' },
-        { rx: 0.24, ry: 0.01, target: 2.90, tol: 0.09, label: 'Waist Right' },
-        { rx: -0.18, ry: 0.22, target: 3.05, tol: 0.08, label: 'Lower Rim' },
-        { rx: 0.18, ry: 0.22, target: 3.25, tol: 0.08, label: 'End Block' },
+        { rx: -0.24, ry: -0.20, target: 3.42, tol: 0.09, label: 'Neck Block' },
+        { rx: 0.22, ry: -0.18, target: 3.12, tol: 0.08, label: 'Upper Bout' },
+        { rx: -0.26, ry: -0.01, target: 2.94, tol: 0.08, label: 'Waist Left' },
+        { rx: 0.24, ry: 0.01, target: 2.88, tol: 0.07, label: 'Waist Right' },
+        { rx: -0.18, ry: 0.22, target: 3.06, tol: 0.06, label: 'Lower Rim' },
+        { rx: 0.18, ry: 0.22, target: 3.24, tol: 0.06, label: 'End Block' },
       ],
     },
     {
@@ -458,7 +458,7 @@
     state.mode = 'playing';
     state.battery = 100;
     state.batteryB = 100;
-    state.timeLeft = state.plateIndex === 1 ? 75 : state.plateIndex >= 2 ? 60 : 90;
+    state.timeLeft = state.plateIndex === 1 ? 55 : state.plateIndex >= 2 ? 45 : 90;
     state.nodeResults = [];
     delete btnPlay.dataset.action;
     overlayMain.hidden = false;
