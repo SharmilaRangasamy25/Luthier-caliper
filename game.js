@@ -1620,32 +1620,51 @@
   function drawLevel1Guide() {
     if (state.plateIndex !== 0 || state.mode !== 'playing') return;
     const steps = [
-      'STEP 1 · Drag the caliper slider (or use ↑↓) to match 2.85 mm on the scale.',
-      'STEP 2 · Check the Incoming Part card on the left for its target width.',
-      'STEP 3 · Click Accepted Parts when within ±0.14 mm, or Rejected Parts if off.',
-      'STEP 4 · Nice work! Measure or sort the final node to unlock Level 2.',
+      {
+        title: '1/4 · Adjust the Caliper Jaws',
+        detail: 'Drag the brass slider, scroll wheel, or hold ↑/↓ (Q/E) to move the movable jaw.',
+      },
+      {
+        title: '2/4 · Read the Vernier Measurement',
+        detail: 'Check the mm display and red aligned tick: main scale (0.1) + vernier (0.01).',
+      },
+      {
+        title: '3/4 · Compare Against Target Width',
+        detail: 'Match the Incoming Part card target within ±0.14 mm tolerance.',
+      },
+      {
+        title: '4/4 · Sort the Part Correctly',
+        detail: 'Click Accepted Parts if within tolerance, or Rejected Parts if off.',
+      },
     ];
-    const text = steps[Math.min(state.nodeIndex, steps.length - 1)];
+    const step = steps[Math.min(state.nodeIndex, steps.length - 1)];
 
     ctx.save();
-    ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
-    const tw = Math.min(state.width - 40, ctx.measureText(text).width + 36);
-    const th = 32;
+    ctx.font = '600 11.5px "Segoe UI", system-ui, sans-serif';
+    const w1 = ctx.measureText(step.title).width;
+    const w2 = ctx.measureText(step.detail).width;
+    const tw = Math.min(state.width - 36, Math.max(w1, w2) + 40);
+    const th = 48;
     const x = (state.width - tw) * 0.5;
-    const y = 14;
+    const y = 12;
 
-    ctx.fillStyle = 'rgba(30, 22, 16, 0.88)';
-    ctx.strokeStyle = 'rgba(240, 202, 114, 0.65)';
-    ctx.lineWidth = 1.25;
+    ctx.fillStyle = 'rgba(28, 20, 14, 0.90)';
+    ctx.strokeStyle = 'rgba(240, 202, 114, 0.72)';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(x, y, tw, th, 999);
+    ctx.roundRect(x, y, tw, th, 12);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#f4ebd9';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, state.width * 0.5, y + th * 0.5 + 0.5);
+    ctx.fillStyle = '#f0ca72';
+    ctx.font = '700 11.5px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(step.title, state.width * 0.5, y + 16);
+
+    ctx.fillStyle = '#f4ebd9';
+    ctx.font = '500 11px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(step.detail, state.width * 0.5, y + 34);
     ctx.restore();
   }
 
