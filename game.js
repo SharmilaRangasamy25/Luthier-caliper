@@ -303,14 +303,17 @@
       state.nodeResults.push({ x: pos.x, y: pos.y, color: choice === 'accept' ? '#7ae08c' : '#e2a44c' });
       state.nodeIndex += 1;
       if (state.nodeIndex >= plate.nodes.length) {
+        const completedIdx = state.plateIndex;
         state.plateIndex += 1;
         state.nodeIndex = 0;
         state.nodeResults = [];
+        syncHUD();
         if (state.plateIndex >= PLATES.length) {
-          syncHUD();
           showCompletion();
-          return;
+        } else {
+          showLevelComplete(completedIdx);
         }
+        return;
       }
     } else {
       state.incorrectCount += 1;
@@ -410,6 +413,41 @@
     overlay.classList.add('hidden');
     syncHUD();
     playPluck(330, 0.35, 0.10);
+  }
+
+  function showLevelComplete(completedIndex) {
+    state.mode = 'level_complete';
+    const nextNum = completedIndex + 2;
+    const completedPlate = PLATES[completedIndex];
+    overlayMain.hidden = false;
+    overlayInstructions.hidden = true;
+    overlayKicker.textContent = `Level ${completedIndex + 1} Complete`;
+    overlayTitle.textContent = 'WORKSHOP PASSED';
+    overlaySubtitle.textContent = `${completedPlate.name} calibrated!`;
+    overlayCopy.textContent = `You correctly sorted all ${completedPlate.nodes.length} parts. Ready for tighter tolerances?`;
+    levelList.hidden = true;
+    finalScoreEl.textContent = String(state.score);
+    finalAccuracyEl.textContent = `${Math.round(state.bestAccuracy)}%`;
+    overlayMetrics.hidden = false;
+    btnPlay.textContent = `Unlock Level ${nextNum}`;
+    btnPlay.dataset.action = 'next-level';
+    overlay.classList.remove('hidden');
+    playPluck(523.25, 0.5, 0.14);
+    setTimeout(() => playPluck(659.25, 0.55, 0.11), 100);
+  }
+
+  function startNextLevel() {
+    ensureAudio();
+    state.mode = 'playing';
+    state.battery = 100;
+    state.timeLeft = 90;
+    state.nodeResults = [];
+    delete btnPlay.dataset.action;
+    overlayMain.hidden = false;
+    overlayInstructions.hidden = true;
+    overlay.classList.add('hidden');
+    syncHUD();
+    playPluck(392, 0.4, 0.11);
   }
 
   function showCompletion() {
@@ -533,16 +571,17 @@
     // Advance node / plate
     state.nodeIndex += 1;
     if (state.nodeIndex >= plate.nodes.length) {
+      const completedIdx = state.plateIndex;
       state.plateIndex += 1;
       state.nodeIndex = 0;
       state.nodeResults = [];
+      syncHUD();
       if (state.plateIndex >= PLATES.length) {
-        syncHUD();
         showCompletion();
-        return;
+      } else {
+        showLevelComplete(completedIdx);
       }
-      // Subtle chord for next plate
-      playPluck(392, 0.5, 0.09);
+      return;
     }
 
     syncHUD();
@@ -621,7 +660,10 @@
     state.keys.delete(e.code);
   });
 
-  btnPlay.addEventListener('click', startGame);
+  btnPlay.addEventListener('click', () => {
+    if (btnPlay.dataset.action === 'next-level') startNextLevel();
+    else startGame();
+  });
   btnPlayFromHelp.addEventListener('click', startGame);
   btnInstructions.addEventListener('click', () => {
     overlayMain.hidden = true;
