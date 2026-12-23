@@ -140,9 +140,26 @@
     particles: [],
     floatingTexts: [],
     nodeResults: [], // per node on current plate
+    dustMotes: [],
+    bgCanvas: document.createElement('canvas'),
+    bgDirty: true,
     time: 0,
     lastFrame: 0,
   };
+
+  function initDustMotes() {
+    state.dustMotes = [];
+    for (let i = 0; i < 28; i++) {
+      state.dustMotes.push({
+        x: Math.random() * state.width,
+        y: Math.random() * state.height,
+        r: 1 + Math.random() * 2.2,
+        vx: 6 + Math.random() * 10,
+        vy: -3 + Math.random() * 6,
+        alpha: 0.12 + Math.random() * 0.25,
+      });
+    }
+  }
 
   // --- Layout Helpers ---
   function getPlateBounds() {
@@ -179,6 +196,9 @@
     canvas.width = Math.floor(state.width * state.dpr);
     canvas.height = Math.floor(state.height * state.dpr);
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+    state.bgDirty = true;
+    initDustMotes();
 
     if (!state.pointer.active) {
       state.pointer.x = state.width * 0.5;
@@ -397,45 +417,357 @@
   window.addEventListener('resize', resize);
 
   // --- Drawing Helpers ---
-  function drawWorkbenchBackground() {
-    const { width, height } = state;
-    const grad = ctx.createRadialGradient(
-      width * 0.5, height * 0.46, Math.min(width, height) * 0.1,
-      width * 0.5, height * 0.5, Math.max(width, height) * 0.72
+  function drawRoundRectPath(c, x, y, w, h, r) {
+    c.beginPath();
+    c.roundRect(x, y, w, h, r);
+  }
+
+  function buildWorkshopBackground() {
+    const { width, height, dpr } = state;
+    const bg = state.bgCanvas;
+    bg.width = Math.floor(width * dpr);
+    bg.height = Math.floor(height * dpr);
+    const c = bg.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // 1. Warm Plaster Back Wall
+    const wallH = Math.max(90, Math.min(height * 0.28, 175));
+    const wallGrad = c.createLinearGradient(0, 0, 0, wallH);
+    wallGrad.addColorStop(0, '#2a1f18');
+    wallGrad.addColorStop(0.65, '#3b2b20');
+    wallGrad.addColorStop(1, '#261b13');
+    c.fillStyle = wallGrad;
+    c.fillRect(0, 0, width, wallH);
+
+    // Subtle vertical wainscoting planks on back wall
+    c.strokeStyle = 'rgba(0, 0, 0, 0.20)';
+    c.lineWidth = 1;
+    const panelW = Math.max(46, Math.floor(width / 22));
+    for (let x = 0; x < width; x += panelW) {
+      c.beginPath();
+      c.moveTo(x, 0);
+      c.lineTo(x, wallH);
+      c.stroke();
+    }
+
+    // 2. Back Wall Shelves (Left & Right)
+    const shelfY = Math.round(wallH * 0.68);
+    const drawShelf = (sx, sw) => {
+      // Shelf shadow
+      c.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      c.fillRect(sx + 4, shelfY + 9, sw, 8);
+      // Shelf brackets
+      c.fillStyle = '#241912';
+      c.fillRect(sx + sw * 0.16, shelfY + 8, 8, 18);
+      c.fillRect(sx + sw * 0.80, shelfY + 8, 8, 18);
+      // Wooden shelf plank
+      const sg = c.createLinearGradient(0, shelfY, 0, shelfY + 10);
+      sg.addColorStop(0, '#8c5d37');
+      sg.addColorStop(1, '#58371f');
+      c.fillStyle = sg;
+      drawRoundRectPath(c, sx, shelfY, sw, 10, 2);
+      c.fill();
+      c.strokeStyle = 'rgba(255, 224, 180, 0.22)';
+      c.lineWidth = 1;
+      c.stroke();
+    };
+
+    if (width >= 520) {
+      const sideW = Math.min(width * 0.26, 280);
+      // Left Shelf: Varnish & Glue Bottles
+      drawShelf(26, sideW);
+      const bottles = [
+        { ox: 0.12, w: 18, h: 36, color: '#a86428', cap: '#3b2413' },
+        { ox: 0.24, w: 14, h: 28, color: '#7a9e6c', cap: '#d4a64a' },
+        { ox: 0.36, w: 20, h: 42, color: '#b54a35', cap: '#e6d3b3' },
+        { ox: 0.56, w: 38, h: 10, color: '#c9935a', cap: null }, // tonewood block
+        { ox: 0.56, w: 34, h: 10, color: '#a86f3a', cap: null, stack: 10 },
+      ];
+      bottles.forEach((b) => {
+        const bx = 26 + sideW * b.ox;
+        const by = shelfY - b.h - (b.stack || 0);
+        c.fillStyle = b.color;
+        drawRoundRectPath(c, bx, by, b.w, b.h, 3);
+        c.fill();
+        if (b.cap) {
+          c.fillStyle = b.cap;
+          c.fillRect(bx + b.w * 0.28, by - 7, b.w * 0.44, 7);
+          // bottle highlight
+          c.fillStyle = 'rgba(255, 255, 255, 0.2)';
+          c.fillRect(bx + 3, by + 4, 3, b.h - 10);
+        }
+      });
+
+      // Right Shelf: Coiled binding, oil jar & tiny framed blueprint
+      const rx = width - 26 - sideW;
+      drawShelf(rx, sideW);
+      // Coiled cream purfling
+      c.strokeStyle = '#e8d8b9';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(rx + sideW * 0.20, shelfY - 14, 14, 0, Math.PI * 2);
+      c.stroke();
+      c.strokeStyle = '#b98b54';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(rx + sideW * 0.20, shelfY - 14, 9, 0, Math.PI * 2);
+      c.stroke();
+
+      // Oil jar
+      c.fillStyle = '#c88c38';
+      drawRoundRectPath(c, rx + sideW * 0.40, shelfY - 30, 18, 30, 4);
+      c.fill();
+      c.fillStyle = '#3d2817';
+      c.fillRect(rx + sideW * 0.40 + 2, shelfY - 36, 14, 6);
+
+      // Framed miniature guitar blueprint
+      const fx = rx + sideW * 0.62;
+      const fy = shelfY - 46;
+      c.fillStyle = '#24476b';
+      drawRoundRectPath(c, fx, fy, 42, 46, 2);
+      c.fill();
+      c.strokeStyle = '#8b5d36';
+      c.lineWidth = 3;
+      c.stroke();
+      c.strokeStyle = 'rgba(244, 235, 217, 0.55)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(fx + 21, fy + 28, 9, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      c.arc(fx + 21, fy + 16, 6, 0, Math.PI * 2);
+      c.stroke();
+    }
+
+    // Center wall hanging rack with chisels & clamps
+    const rackW = Math.min(width * 0.34, 300);
+    const rackX = (width - rackW) * 0.5;
+    const rackY = Math.round(wallH * 0.32);
+    c.fillStyle = '#4a311e';
+    drawRoundRectPath(c, rackX, rackY, rackW, 9, 2);
+    c.fill();
+    for (let i = 0; i < 5; i++) {
+      const tx = rackX + (rackW / 6) * (i + 1);
+      // Wood handle
+      c.fillStyle = '#9c6334';
+      drawRoundRectPath(c, tx - 4, rackY - 14, 8, 22, 3);
+      c.fill();
+      // Brass ferrule
+      c.fillStyle = '#d4a64a';
+      c.fillRect(tx - 3.5, rackY + 8, 7, 4);
+      // Steel blade
+      c.fillStyle = '#b9c0c4';
+      c.fillRect(tx - 2.5, rackY + 12, 5, 20 + (i % 2) * 8);
+    }
+
+    // 3. Wooden Workbench Surface
+    const benchGrad = c.createLinearGradient(0, wallH, 0, height);
+    benchGrad.addColorStop(0, '#5a3d27');
+    benchGrad.addColorStop(0.12, '#4c3320');
+    benchGrad.addColorStop(0.65, '#3b2618');
+    benchGrad.addColorStop(1, '#2a1b10');
+    c.fillStyle = benchGrad;
+    c.fillRect(0, wallH, width, height - wallH);
+
+    // Front lip bevel along top edge of workbench
+    c.fillStyle = 'rgba(244, 210, 160, 0.14)';
+    c.fillRect(0, wallH, width, 3);
+    c.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    c.fillRect(0, wallH - 4, width, 4);
+
+    // Workbench wood planks & subtle grain
+    const plankH = 68;
+    for (let y = wallH + plankH; y < height; y += plankH) {
+      c.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(0, y);
+      c.lineTo(width, y);
+      c.stroke();
+
+      c.strokeStyle = 'rgba(255, 220, 175, 0.05)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(0, y + 2);
+      c.lineTo(width, y + 2);
+      c.stroke();
+    }
+
+    // 4. Center Drafting / Cutting Mat under the active soundboard
+    const b = getPlateBounds();
+    const matW = Math.min(width * 0.72, b.w + 110);
+    const matH = Math.min(height - wallH - 36, b.h + 76);
+    const matX = b.cx - matW * 0.5;
+    const matY = b.cy - matH * 0.5;
+
+    c.save();
+    c.fillStyle = 'rgba(26, 36, 32, 0.72)';
+    c.shadowColor = 'rgba(0, 0, 0, 0.35)';
+    c.shadowBlur = 16;
+    drawRoundRectPath(c, matX, matY, matW, matH, 10);
+    c.fill();
+    c.restore();
+
+    c.save();
+    drawRoundRectPath(c, matX, matY, matW, matH, 10);
+    c.clip();
+    c.strokeStyle = 'rgba(212, 198, 166, 0.09)';
+    c.lineWidth = 1;
+    const step = 32;
+    for (let x = matX; x <= matX + matW; x += step) {
+      c.beginPath();
+      c.moveTo(x, matY);
+      c.lineTo(x, matY + matH);
+      c.stroke();
+    }
+    for (let y = matY; y <= matY + matH; y += step) {
+      c.beginPath();
+      c.moveTo(matX, y);
+      c.lineTo(matX + matW, y);
+      c.stroke();
+    }
+    c.restore();
+
+    c.strokeStyle = 'rgba(212, 166, 74, 0.25)';
+    c.lineWidth = 1.5;
+    drawRoundRectPath(c, matX, matY, matW, matH, 10);
+    c.stroke();
+
+    // 5. Decorative Side Guitar Soundboard & Workshop Tools (when wide enough)
+    if (width >= 820) {
+      // Left spare spruce soundboard resting on the bench
+      c.save();
+      c.translate(width * 0.11, wallH + (height - wallH) * 0.55);
+      c.rotate(-0.18);
+      c.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      c.beginPath();
+      c.ellipse(6, 10, 62, 82, 0, 0, Math.PI * 2);
+      c.fill();
+      const sg = c.createLinearGradient(-50, -70, 50, 70);
+      sg.addColorStop(0, '#c89b60');
+      sg.addColorStop(1, '#9d6d3b');
+      c.fillStyle = sg;
+      c.beginPath();
+      c.ellipse(0, -34, 46, 40, 0, 0, Math.PI * 2);
+      c.ellipse(0, 28, 60, 52, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#241810';
+      c.beginPath();
+      c.arc(0, -24, 18, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = '#e5c171';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(0, -24, 22, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+
+      // Right bench tools: brass straightedge ruler, pencil & tuning fork
+      c.save();
+      const toolX = width * 0.87;
+      const toolY = wallH + (height - wallH) * 0.24;
+
+      // Wooden/brass straightedge ruler
+      c.save();
+      c.translate(toolX, toolY + 75);
+      c.rotate(0.22);
+      c.fillStyle = '#c89e4c';
+      c.shadowColor = 'rgba(0,0,0,0.35)';
+      c.shadowBlur = 8;
+      drawRoundRectPath(c, -10, -90, 20, 180, 2);
+      c.fill();
+      c.shadowBlur = 0;
+      c.strokeStyle = 'rgba(40, 26, 12, 0.55)';
+      c.lineWidth = 1;
+      for (let ry = -80; ry <= 80; ry += 8) {
+        c.beginPath();
+        c.moveTo(-10, ry);
+        c.lineTo(ry % 16 === 0 ? -1 : -5, ry);
+        c.stroke();
+      }
+      c.restore();
+
+      // Carpenter pencil
+      c.save();
+      c.translate(toolX + 34, toolY + 120);
+      c.rotate(-0.34);
+      c.fillStyle = '#d45a44';
+      c.fillRect(-3.5, -55, 7, 100);
+      c.fillStyle = '#e6c99b';
+      c.beginPath();
+      c.moveTo(-3.5, 45);
+      c.lineTo(3.5, 45);
+      c.lineTo(0, 58);
+      c.closePath();
+      c.fill();
+      c.fillStyle = '#222';
+      c.beginPath();
+      c.moveTo(-1.2, 53);
+      c.lineTo(1.2, 53);
+      c.lineTo(0, 58);
+      c.closePath();
+      c.fill();
+      c.restore();
+
+      // Tuning fork
+      c.save();
+      c.translate(toolX - 24, toolY + 185);
+      c.rotate(0.5);
+      c.strokeStyle = '#c9d1d6';
+      c.lineWidth = 3.5;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(0, 22);
+      c.lineTo(0, 4);
+      c.moveTo(-7, -24);
+      c.lineTo(-7, -2);
+      c.arc(0, -2, 7, Math.PI, 0, true);
+      c.lineTo(7, -24);
+      c.stroke();
+      c.restore();
+
+      c.restore();
+    }
+
+    // 6. Warm Overhead Workshop Lamp Vignette
+    const lamp = c.createRadialGradient(
+      b.cx, b.cy - 20, Math.min(width, height) * 0.12,
+      b.cx, b.cy, Math.max(width, height) * 0.72
     );
-    grad.addColorStop(0, '#463122');
-    grad.addColorStop(0.65, '#2b1e15');
-    grad.addColorStop(1, '#1a120c');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
+    lamp.addColorStop(0, 'rgba(255, 224, 166, 0.14)');
+    lamp.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
+    lamp.addColorStop(1, 'rgba(10, 6, 3, 0.52)');
+    c.fillStyle = lamp;
+    c.fillRect(0, 0, width, height);
 
-    // Subtle workbench plank seams & grain
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
-    ctx.lineWidth = 1.5;
-    const plankH = 72;
-    for (let y = plankH; y < height; y += plankH) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
-    }
+    state.bgDirty = false;
+  }
 
-    // Subtle drafting mat grid in center
-    ctx.strokeStyle = 'rgba(244, 235, 217, 0.045)';
-    ctx.lineWidth = 1;
-    const grid = 40;
-    for (let x = (width % grid) * 0.5; x < width; x += grid) {
+  function drawWorkbenchBackground() {
+    if (state.bgDirty) buildWorkshopBackground();
+    ctx.drawImage(state.bgCanvas, 0, 0, state.width, state.height);
+
+    // Animated warm diagonal sunbeam & floating sawdust motes
+    ctx.save();
+    const beamGrad = ctx.createLinearGradient(0, 0, state.width * 0.65, state.height * 0.75);
+    beamGrad.addColorStop(0, 'rgba(255, 226, 168, 0.08)');
+    beamGrad.addColorStop(1, 'rgba(255, 226, 168, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(state.width * 0.08, 0);
+    ctx.lineTo(state.width * 0.42, 0);
+    ctx.lineTo(state.width * 0.78, state.height);
+    ctx.lineTo(state.width * 0.32, state.height);
+    ctx.closePath();
+    ctx.fill();
+
+    for (const m of state.dustMotes) {
+      ctx.fillStyle = `rgba(255, 232, 186, ${m.alpha})`;
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-      ctx.stroke();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
     }
-    for (let y = (height % grid) * 0.5; y < height; y += grid) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
-    }
+    ctx.restore();
   }
 
   function traceAcousticBody(cx, cy, w, h) {
@@ -721,6 +1053,15 @@
       t.age += dt;
       t.y -= 34 * dt;
       if (t.age >= t.life) state.floatingTexts.splice(i, 1);
+    }
+
+    // Drift dust motes in sunbeam
+    for (const m of state.dustMotes) {
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      if (m.x > state.width + 8) m.x = -8;
+      if (m.y < -8) m.y = state.height + 8;
+      if (m.y > state.height + 8) m.y = -8;
     }
   }
 
