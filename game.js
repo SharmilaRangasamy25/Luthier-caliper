@@ -7,7 +7,11 @@
 
   const hudPlate = document.getElementById('hud-plate');
   const hudScore = document.getElementById('hud-score');
-  const hudStreak = document.getElementById('hud-streak');
+  const hudTimer = document.getElementById('hud-timer');
+  const hudCorrect = document.getElementById('hud-correct');
+  const hudIncorrect = document.getElementById('hud-incorrect');
+  const hudBattery = document.getElementById('hud-battery');
+  const hudBatteryFill = document.getElementById('hud-battery-fill');
 
   const readoutTarget = document.getElementById('readout-target');
   const readoutCurrent = document.getElementById('readout-current');
@@ -152,6 +156,10 @@
     draggingSlider: false,
     acceptedCount: 0,
     rejectedCount: 0,
+    correctCount: 0,
+    incorrectCount: 0,
+    timeLeft: 90,
+    battery: 100,
     binFlash: { accept: 0, reject: 0, acceptColor: '#7ae08c', rejectColor: '#d06253' },
     bgCanvas: document.createElement('canvas'),
     bgDirty: true,
@@ -260,10 +268,14 @@
     const isCorrectSort = (choice === 'accept' && withinTolerance) || (choice === 'reject' && !withinTolerance);
 
     if (isCorrectSort) {
+      state.correctCount += 1;
+      state.battery = Math.min(100, state.battery + 6);
       if (choice === 'accept') {
         state.acceptedCount += 1;
         state.score += 120 + state.streak * 15;
-        state.streak += 1;
+        state.correctCount += 1;
+    state.battery = Math.min(100, state.battery + 6);
+    state.streak += 1;
         state.binFlash.accept = 1;
         state.binFlash.acceptColor = '#7ae08c';
         spawnFloatingText(cx, bin.y - 8, 'CORRECTLY ACCEPTED', '#7ae08c');
@@ -272,7 +284,9 @@
       } else {
         state.rejectedCount += 1;
         state.score += 80 + state.streak * 10;
-        state.streak += 1;
+        state.correctCount += 1;
+    state.battery = Math.min(100, state.battery + 6);
+    state.streak += 1;
         state.binFlash.reject = 1;
         state.binFlash.rejectColor = '#f0ca72';
         spawnFloatingText(cx, bin.y - 8, 'CORRECTLY REJECTED', '#f0ca72');
@@ -294,6 +308,8 @@
         }
       }
     } else {
+      state.incorrectCount += 1;
+      state.battery = Math.max(0, state.battery - 5);
       state.streak = 0;
       if (choice === 'accept') {
         state.binFlash.accept = 1;
@@ -347,7 +363,16 @@
     const node = getCurrentNode();
     hudPlate.textContent = `${state.plateIndex + 1} / ${PLATES.length}`;
     hudScore.textContent = String(state.score);
-    hudStreak.textContent = String(state.streak);
+    const secs = Math.max(0, Math.ceil(state.timeLeft));
+    hudTimer.textContent = `${secs}s`;
+    hudTimer.classList.toggle('warn', secs <= 15);
+    hudCorrect.textContent = String(state.correctCount);
+    hudIncorrect.textContent = String(state.incorrectCount);
+    const batt = Math.max(0, Math.min(100, Math.round(state.battery)));
+    hudBattery.textContent = `${batt}%`;
+    hudBatteryFill.style.width = `${batt}%`;
+    hudBatteryFill.style.background =
+      batt > 50 ? '#69b578' : batt > 20 ? '#e2a44c' : '#d06253';
     readoutTarget.textContent = `${node.target.toFixed(2)} mm`;
     readoutCurrent.textContent = `${state.jawMm.toFixed(2)} mm`;
     readoutTol.textContent = `±${plate.tolerance.toFixed(2)} mm`;
@@ -368,6 +393,10 @@
     state.floatingTexts = [];
     state.acceptedCount = 0;
     state.rejectedCount = 0;
+    state.correctCount = 0;
+    state.incorrectCount = 0;
+    state.timeLeft = 90;
+    state.battery = 100;
     state.jawMm = 2.80;
     state.targetJawMm = 2.80;
 
@@ -456,6 +485,8 @@
     if (accuracy > state.bestAccuracy) state.bestAccuracy = accuracy;
 
     if (!withinTolerance) {
+      state.incorrectCount += 1;
+      state.battery = Math.max(0, state.battery - 5);
       state.streak = 0;
       const errColor = '#d06253';
       playPluck(195, 0.28, 0.11);
@@ -484,6 +515,8 @@
       playPluck(440, 0.45, 0.13);
     }
 
+    state.correctCount += 1;
+    state.battery = Math.min(100, state.battery + 6);
     state.streak += 1;
     state.score += points;
     state.nodeResults.push({ x: pos.x, y: pos.y, color });
@@ -1190,6 +1223,23 @@
   // --- Main Loop ---
   function update(dt) {
     state.time += dt;
+
+    if (state.mode === 'playing') {
+      state.timeLeft = Math.max(0, state.timeLeft - dt);
+      state.battery = Math.max(0, state.battery - dt * 0.85);
+      if (state.timeLeft <= 0 || state.battery <= 0) {
+        showCompletion();
+        return;
+      }
+      const secs = Math.max(0, Math.ceil(state.timeLeft));
+      hudTimer.textContent = `${secs}s`;
+      hudTimer.classList.toggle('warn', secs <= 15);
+      const batt = Math.max(0, Math.min(100, Math.round(state.battery)));
+      hudBattery.textContent = `${batt}%`;
+      hudBatteryFill.style.width = `${batt}%`;
+      hudBatteryFill.style.background =
+        batt > 50 ? '#69b578' : batt > 20 ? '#e2a44c' : '#d06253';
+    }
 
     // Keyboard caliper movement
     const speed = 320;

@@ -104,6 +104,57 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.stat-value.good {
+  color: var(--accent-green);
+}
+
+.stat-value.bad {
+  color: var(--accent-red);
+}
+
+.stat-value.warn {
+  color: var(--accent-red);
+}
+
+.battery-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.battery-shell {
+  position: relative;
+  width: 34px;
+  height: 13px;
+  padding: 2px;
+  border-radius: 3px;
+  border: 1.5px solid var(--parchment-muted);
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.battery-shell::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: 3px;
+  width: 2.5px;
+  height: 5px;
+  border-radius: 0 2px 2px 0;
+  background: var(--parchment-muted);
+}
+
+.battery-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 1.5px;
+  background: var(--accent-green);
+  transition: width 180ms ease, background 180ms ease;
+}
+
+.battery-pct {
+  font-size: 0.85rem;
+}
+
 .header-actions {
   display: flex;
   align-items: center;
