@@ -1226,7 +1226,8 @@
 
     if (state.mode === 'playing') {
       state.timeLeft = Math.max(0, state.timeLeft - dt);
-      state.battery = Math.max(0, state.battery - dt * 0.85);
+      const drainRate = state.plateIndex === 0 ? 0.4 : 0.85;
+      state.battery = Math.max(0, state.battery - dt * drainRate);
       if (state.timeLeft <= 0 || state.battery <= 0) {
         showCompletion();
         return;
@@ -1616,12 +1617,45 @@
     );
   }
 
+  function drawLevel1Guide() {
+    if (state.plateIndex !== 0 || state.mode !== 'playing') return;
+    const steps = [
+      'STEP 1 · Drag the caliper slider (or use ↑↓) to match 2.85 mm on the scale.',
+      'STEP 2 · Check the Incoming Part card on the left for its target width.',
+      'STEP 3 · Click Accepted Parts when within ±0.14 mm, or Rejected Parts if off.',
+      'STEP 4 · Nice work! Measure or sort the final node to unlock Level 2.',
+    ];
+    const text = steps[Math.min(state.nodeIndex, steps.length - 1)];
+
+    ctx.save();
+    ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+    const tw = Math.min(state.width - 40, ctx.measureText(text).width + 36);
+    const th = 32;
+    const x = (state.width - tw) * 0.5;
+    const y = 14;
+
+    ctx.fillStyle = 'rgba(30, 22, 16, 0.88)';
+    ctx.strokeStyle = 'rgba(240, 202, 114, 0.65)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.roundRect(x, y, tw, th, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#f4ebd9';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, state.width * 0.5, y + th * 0.5 + 0.5);
+    ctx.restore();
+  }
+
   function render() {
     drawWorkbenchBackground();
     drawSoundboardPlate();
     drawMeasurementNodes();
     drawEffects();
     if (state.mode === 'playing') {
+      drawLevel1Guide();
       drawIncomingPartCard();
       drawSortingBins();
       drawBenchCaliper();
