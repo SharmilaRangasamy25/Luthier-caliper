@@ -201,6 +201,22 @@
     return Math.max(state.minMm, Math.min(state.maxMm, val));
   }
 
+  function getVernierReading() {
+    const r = getBenchCaliperRect();
+    const norm = Math.max(0, Math.min(1, (state.jawMm - state.minMm) / (state.maxMm - state.minMm)));
+    const movableJawX = r.scaleX + norm * r.scaleW;
+    const jawGapPx = movableJawX - r.scaleX;
+    const measuredMm = clampMm(state.minMm + (jawGapPx / r.scaleW) * (state.maxMm - state.minMm));
+    const mainMm = Math.floor(measuredMm * 10 + 1e-6) / 10;
+    const vernierMm = Math.round((measuredMm - mainMm) * 100) / 100;
+    return {
+      movableJawX,
+      measuredMm,
+      mainMm,
+      vernierMm,
+    };
+  }
+
   function setJawFromBenchPointer(px) {
     const r = getBenchCaliperRect();
     const norm = Math.max(0, Math.min(1, (px - r.scaleX) / r.scaleW));
@@ -1249,6 +1265,26 @@
     ctx.lineTo(sliderX, beamY + 12);
     ctx.stroke();
 
+    // Simplified Vernier Sub-Scale ticks along carriage edge
+    const vReading = getVernierReading();
+    ctx.strokeStyle = 'rgba(28, 18, 8, 0.72)';
+    ctx.lineWidth = 0.9;
+    for (let v = 0; v <= 10; v++) {
+      const vx = carX + 4 + (v / 10) * (carW - 8);
+      const isAligned = v === Math.round(vReading.vernierMm * 100);
+      if (isAligned) {
+        ctx.strokeStyle = '#d04a38';
+        ctx.lineWidth = 1.5;
+      } else {
+        ctx.strokeStyle = 'rgba(28, 18, 8, 0.6)';
+        ctx.lineWidth = 0.85;
+      }
+      ctx.beginPath();
+      ctx.moveTo(vx, beamY + 13);
+      ctx.lineTo(vx, beamY + (v % 5 === 0 ? 22 : 19));
+      ctx.stroke();
+    }
+
     // Knurled thumbwheel ridges
     ctx.strokeStyle = 'rgba(48, 30, 10, 0.45)';
     ctx.lineWidth = 1;
@@ -1276,16 +1312,20 @@
     ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${state.jawMm.toFixed(2)}`, dispX + dispW * 0.5 - 8, dispY + dispH * 0.5);
+    ctx.fillText(`${vReading.measuredMm.toFixed(2)}`, dispX + dispW * 0.5 - 8, dispY + dispH * 0.5);
     ctx.fillStyle = '#c7b59a';
     ctx.font = '600 9px "Segoe UI", system-ui, sans-serif';
     ctx.fillText('mm', dispX + dispW - 14, dispY + dispH * 0.5 + 1);
 
-    // Subtle label under beam
-    ctx.fillStyle = 'rgba(244, 235, 217, 0.55)';
+    // Subtle label under beam (showing simplified vernier breakdown)
+    ctx.fillStyle = 'rgba(244, 235, 217, 0.62)';
     ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('DRAG SLIDER OR SCROLL TO SET JAW', r.scaleX - 30, beamY + beamH + 22);
+    ctx.fillText(
+      `VERNIER: ${vReading.mainMm.toFixed(1)} + ${vReading.vernierMm.toFixed(2)} = ${vReading.measuredMm.toFixed(2)} mm`,
+      r.scaleX - 30,
+      beamY + beamH + 22
+    );
 
     ctx.restore();
   }
