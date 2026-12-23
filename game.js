@@ -150,6 +150,9 @@
     nodeResults: [], // per node on current plate
     dustMotes: [],
     draggingSlider: false,
+    acceptedCount: 0,
+    rejectedCount: 0,
+    binFlash: { accept: 0, reject: 0, acceptColor: '#7ae08c', rejectColor: '#d06253' },
     bgCanvas: document.createElement('canvas'),
     bgDirty: true,
     time: 0,
@@ -228,6 +231,86 @@
     return px >= r.x - 8 && px <= r.x + r.w + 8 && py >= r.y - 26 && py <= r.y + r.h + 8;
   }
 
+  function getSortingBins() {
+    if (state.width < 640) return null;
+    const w = Math.min(168, state.width * 0.21);
+    const h = 68;
+    const x = state.width - w - 24;
+    const baseY = Math.max(96, state.height * 0.32);
+    return {
+      accept: { x, y: baseY, w, h },
+      reject: { x, y: baseY + h + 16, w, h },
+    };
+  }
+
+  function sortPart(choice) {
+    if (state.mode !== 'playing') return;
+    const plate = getCurrentPlate();
+    const node = getCurrentNode();
+    const bins = getSortingBins();
+    if (!bins) return;
+
+    const { measuredMm } = getVernierReading();
+    const diff = Math.abs(measuredMm - node.target);
+    const withinTolerance = diff <= plate.tolerance;
+    const bin = choice === 'accept' ? bins.accept : bins.reject;
+    const cx = bin.x + bin.w * 0.5;
+    const cy = bin.y + bin.h * 0.5;
+
+    const isCorrectSort = (choice === 'accept' && withinTolerance) || (choice === 'reject' && !withinTolerance);
+
+    if (isCorrectSort) {
+      if (choice === 'accept') {
+        state.acceptedCount += 1;
+        state.score += 120 + state.streak * 15;
+        state.streak += 1;
+        state.binFlash.accept = 1;
+        state.binFlash.acceptColor = '#7ae08c';
+        spawnFloatingText(cx, bin.y - 8, 'CORRECTLY ACCEPTED', '#7ae08c');
+        spawnParticles(cx, cy, '#7ae08c', 16);
+        playPluck(523.25, 0.45, 0.13);
+      } else {
+        state.rejectedCount += 1;
+        state.score += 80 + state.streak * 10;
+        state.streak += 1;
+        state.binFlash.reject = 1;
+        state.binFlash.rejectColor = '#f0ca72';
+        spawnFloatingText(cx, bin.y - 8, 'CORRECTLY REJECTED', '#f0ca72');
+        spawnParticles(cx, cy, '#f0ca72', 14);
+        playPluck(392, 0.4, 0.12);
+      }
+
+      const pos = getNodeScreenPos(node);
+      state.nodeResults.push({ x: pos.x, y: pos.y, color: choice === 'accept' ? '#7ae08c' : '#e2a44c' });
+      state.nodeIndex += 1;
+      if (state.nodeIndex >= plate.nodes.length) {
+        state.plateIndex += 1;
+        state.nodeIndex = 0;
+        state.nodeResults = [];
+        if (state.plateIndex >= PLATES.length) {
+          syncHUD();
+          showCompletion();
+          return;
+        }
+      }
+    } else {
+      state.streak = 0;
+      if (choice === 'accept') {
+        state.binFlash.accept = 1;
+        state.binFlash.acceptColor = '#d06253';
+        spawnFloatingText(cx, bin.y - 8, 'WRONG BIN · OUT OF TOLERANCE', '#d06253');
+      } else {
+        state.binFlash.reject = 1;
+        state.binFlash.rejectColor = '#d06253';
+        spawnFloatingText(cx, bin.y - 8, 'WRONG BIN · PART IS VALID', '#d06253');
+      }
+      spawnParticles(cx, cy, '#d06253', 10);
+      playPluck(185, 0.28, 0.11);
+    }
+
+    syncHUD();
+  }
+
   function getCurrentPlate() {
     return PLATES[state.plateIndex];
   }
@@ -283,6 +366,8 @@
     state.nodeResults = [];
     state.particles = [];
     state.floatingTexts = [];
+    state.acceptedCount = 0;
+    state.rejectedCount = 0;
     state.jawMm = 2.80;
     state.targetJawMm = 2.80;
 
@@ -450,9 +535,24 @@
     if (isInsideBenchCaliper(state.pointer.x, state.pointer.y)) {
       state.draggingSlider = true;
       setJawFromBenchPointer(state.pointer.x);
-    } else {
-      attemptMeasurement();
+      return;
     }
+
+    const bins = getSortingBins();
+    if (bins) {
+      const a = bins.accept;
+      if (state.pointer.x >= a.x && state.pointer.x <= a.x + a.w && state.pointer.y >= a.y && state.pointer.y <= a.y + a.h) {
+        sortPart('accept');
+        return;
+      }
+      const r = bins.reject;
+      if (state.pointer.x >= r.x && state.pointer.x <= r.x + r.w && state.pointer.y >= r.y && state.pointer.y <= r.y + r.h) {
+        sortPart('reject');
+        return;
+      }
+    }
+
+    attemptMeasurement();
   });
 
   window.addEventListener('pointerup', () => {
@@ -1120,6 +1220,8 @@
     state.caliper.x += (state.pointer.x - state.caliper.x) * lerp;
     state.caliper.y += (state.pointer.y - state.caliper.y) * lerp;
     state.caliper.pulse = Math.max(0, state.caliper.pulse - dt * 5);
+    state.binFlash.accept = Math.max(0, state.binFlash.accept - dt * 3.5);
+    state.binFlash.reject = Math.max(0, state.binFlash.reject - dt * 3.5);
 
     // Continuous smooth jaw slider movement via held keys (strictly clamped)
     const jawSpeed = 0.75; // mm per second
@@ -1406,6 +1508,64 @@
     ctx.restore();
   }
 
+  function drawSortingBins() {
+    const bins = getSortingBins();
+    if (!bins) return;
+
+    const drawBin = (rect, title, subtitle, count, accent, flash, flashColor) => {
+      ctx.save();
+      ctx.fillStyle = 'rgba(28, 20, 14, 0.90)';
+      ctx.shadowColor = flash > 0 ? flashColor : 'rgba(0, 0, 0, 0.45)';
+      ctx.shadowBlur = flash > 0 ? 22 * flash : 12;
+      ctx.beginPath();
+      ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 10);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.strokeStyle = flash > 0 ? flashColor : accent;
+      ctx.lineWidth = flash > 0 ? 2.5 : 1.5;
+      ctx.stroke();
+
+      // Label
+      ctx.fillStyle = accent;
+      ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(title, rect.x + 12, rect.y + 20);
+
+      ctx.fillStyle = '#c7b59a';
+      ctx.font = '500 10px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(subtitle, rect.x + 12, rect.y + 38);
+
+      // Count badge
+      ctx.fillStyle = '#f4ebd9';
+      ctx.font = '700 20px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(String(count), rect.x + rect.w - 14, rect.y + 42);
+
+      ctx.restore();
+    };
+
+    drawBin(
+      bins.accept,
+      'ACCEPTED PARTS',
+      'Click to sort valid',
+      state.acceptedCount,
+      '#69b578',
+      state.binFlash.accept,
+      state.binFlash.acceptColor
+    );
+
+    drawBin(
+      bins.reject,
+      'REJECTED PARTS',
+      'Click to sort invalid',
+      state.rejectedCount,
+      '#d06253',
+      state.binFlash.reject,
+      state.binFlash.rejectColor
+    );
+  }
+
   function render() {
     drawWorkbenchBackground();
     drawSoundboardPlate();
@@ -1413,6 +1573,7 @@
     drawEffects();
     if (state.mode === 'playing') {
       drawIncomingPartCard();
+      drawSortingBins();
       drawBenchCaliper();
       if (!state.draggingSlider) {
         drawCaliper();
