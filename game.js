@@ -1290,12 +1290,84 @@
     ctx.restore();
   }
 
+  function drawIncomingPartCard() {
+    const plate = getCurrentPlate();
+    const node = getCurrentNode();
+    const isFret = state.nodeIndex % 2 === 1;
+    const cardW = Math.min(188, state.width * 0.24);
+    if (state.width < 640) return; // keep compact viewports uncluttered
+    const cardH = 118;
+    const x = 24;
+    const y = Math.max(96, state.height * 0.34);
+
+    ctx.save();
+    // Card background
+    ctx.fillStyle = 'rgba(30, 22, 16, 0.88)';
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.roundRect(x, y, cardW, cardH, 10);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.stroke();
+
+    // Header tag
+    ctx.fillStyle = '#d4a64a';
+    ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(isFret ? 'INCOMING FRET BAR' : 'INCOMING SOUNDBOARD', x + 12, y + 18);
+
+    // Visual part swatch
+    const normW = (node.target - state.minMm) / (state.maxMm - state.minMm);
+    const swatchW = 54 + normW * 68;
+    const swatchH = isFret ? 14 : 26;
+    const sx = x + 12;
+    const sy = y + 28 + (28 - swatchH) * 0.5;
+    if (isFret) {
+      const fg = ctx.createLinearGradient(sx, sy, sx, sy + swatchH);
+      fg.addColorStop(0, '#f3d893');
+      fg.addColorStop(0.5, '#c89b3c');
+      fg.addColorStop(1, '#7a5a1b');
+      ctx.fillStyle = fg;
+    } else {
+      const wg = ctx.createLinearGradient(sx, sy, sx, sy + swatchH);
+      wg.addColorStop(0, plate.woodTop);
+      wg.addColorStop(1, plate.woodBottom);
+      ctx.fillStyle = wg;
+    }
+    ctx.beginPath();
+    ctx.roundRect(sx, sy, swatchW, swatchH, isFret ? 4 : 3);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(244, 235, 217, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Part label
+    ctx.fillStyle = '#f4ebd9';
+    ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(node.label, x + 12, y + 74);
+
+    // Prominent target width display
+    ctx.fillStyle = '#c7b59a';
+    ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText('TARGET WIDTH', x + 12, y + 92);
+
+    ctx.fillStyle = '#f0ca72';
+    ctx.font = '700 18px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(`${node.target.toFixed(2)} mm`, x + 12, y + 110);
+
+    ctx.restore();
+  }
+
   function render() {
     drawWorkbenchBackground();
     drawSoundboardPlate();
     drawMeasurementNodes();
     drawEffects();
     if (state.mode === 'playing') {
+      drawIncomingPartCard();
       drawBenchCaliper();
       if (!state.draggingSlider) {
         drawCaliper();
