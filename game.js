@@ -360,7 +360,9 @@
       return;
     }
 
-    const diff = Math.abs(state.jawMm - node.target);
+    const { measuredMm } = getVernierReading();
+    const diff = Math.abs(measuredMm - node.target);
+    const withinTolerance = diff <= plate.tolerance;
     const ratio = diff / plate.tolerance;
     const accuracy = Math.max(0, Math.min(100, (1 - diff / (plate.tolerance * 3)) * 100));
 
@@ -368,38 +370,41 @@
     state.totalAccuracy += accuracy;
     if (accuracy > state.bestAccuracy) state.bestAccuracy = accuracy;
 
-    let label = 'MISS';
-    let points = 0;
-    let color = '#d06253';
-
-    if (ratio <= 0.35) {
-      label = 'PERFECT';
-      points = 150 + state.streak * 20;
-      color = '#7ae08c';
-      state.streak += 1;
-      playPluck(587.33, 0.55, 0.15);
-    } else if (ratio <= 1.0) {
-      label = 'FINE';
-      points = 100 + state.streak * 10;
-      color = '#f0ca72';
-      state.streak += 1;
-      playPluck(440, 0.45, 0.13);
-    } else if (ratio <= 1.8) {
-      label = 'CLOSE';
-      points = 40;
-      color = '#e2a44c';
+    if (!withinTolerance) {
       state.streak = 0;
-      playPluck(329.63, 0.35, 0.10);
-    } else {
-      state.streak = 0;
-      playPluck(220, 0.30, 0.10);
+      const errColor = '#d06253';
+      playPluck(195, 0.28, 0.11);
+      spawnParticles(pos.x, pos.y, errColor, 10);
+      spawnFloatingText(
+        pos.x,
+        pos.y - 24,
+        `REJECTED · ±${diff.toFixed(2)} mm`,
+        errColor
+      );
+      syncHUD();
+      return;
     }
 
+    let label = 'ACCEPTED';
+    let points = 100 + state.streak * 10;
+    let color = '#f0ca72';
+
+    if (ratio <= 0.35) {
+      label = 'ACCEPTED · PERFECT';
+      points = 150 + state.streak * 20;
+      color = '#7ae08c';
+      playPluck(587.33, 0.55, 0.15);
+    } else {
+      label = 'ACCEPTED · FINE';
+      playPluck(440, 0.45, 0.13);
+    }
+
+    state.streak += 1;
     state.score += points;
     state.nodeResults.push({ x: pos.x, y: pos.y, color });
 
-    spawnParticles(pos.x, pos.y, color, points >= 100 ? 20 : 10);
-    spawnFloatingText(pos.x, pos.y - 24, `${label} ${points > 0 ? '+' + points : ''}`, color);
+    spawnParticles(pos.x, pos.y, color, 20);
+    spawnFloatingText(pos.x, pos.y - 24, `${label} +${points}`, color);
 
     // Advance node / plate
     state.nodeIndex += 1;
