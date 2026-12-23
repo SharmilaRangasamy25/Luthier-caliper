@@ -137,6 +137,32 @@
     osc2.stop(now + duration + 0.02);
   }
 
+  let lastTickStep = -1;
+  let batteryWarned = false;
+
+  function playRatchetTick() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1180, now);
+    osc.frequency.exponentialRampToValueAtTime(620, now + 0.018);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.025, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + 0.025);
+  }
+
+  function playBatteryWarning() {
+    playPluck(280, 0.16, 0.07);
+    setTimeout(() => playPluck(220, 0.22, 0.07), 160);
+  }
+
   // --- Game State ---
   const state = {
     mode: 'title', // 'title' | 'playing' | 'complete'
@@ -1307,6 +1333,16 @@
         state.batteryB = Math.max(0, state.batteryB - dt * (baseDrain + dashDrain));
       }
 
+      // Low battery warning beep (once per crossing below 20% combined)
+      const avgBatt = (state.battery + state.batteryB) * 0.5;
+      if (avgBatt <= 20 && !batteryWarned) {
+        batteryWarned = true;
+        playBatteryWarning();
+        spawnFloatingText(state.width * 0.5, 78, 'LOW BATTERY!', '#e2a44c');
+      } else if (avgBatt > 28) {
+        batteryWarned = false;
+      }
+
       if (state.timeLeft <= 0 || (state.battery <= 0 && state.batteryB <= 0)) {
         showCompletion();
         return;
@@ -1363,6 +1399,11 @@
     }
     const jawLerp = 1 - Math.exp(-16 * dt);
     state.jawMm = clampMm(state.jawMm + (state.targetJawMm - state.jawMm) * jawLerp);
+    const curStep = Math.round(state.jawMm * 20); // every 0.05 mm
+    if (state.mode === 'playing' && lastTickStep !== -1 && curStep !== lastTickStep) {
+      playRatchetTick();
+    }
+    lastTickStep = curStep;
     readoutCurrent.textContent = `${state.jawMm.toFixed(2)} mm`;
 
     // Update particles
