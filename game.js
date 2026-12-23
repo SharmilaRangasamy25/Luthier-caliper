@@ -45,10 +45,10 @@
       grainColor: 'rgba(110, 68, 26, 0.16)',
       tolerance: 0.14,
       nodes: [
-        { rx: -0.22, ry: -0.18, target: 2.85, label: 'Upper Bout' },
-        { rx: 0.0, ry: -0.02, target: 3.10, label: 'Soundhole Ring' },
-        { rx: 0.24, ry: 0.16, target: 2.65, label: 'Lower Treble' },
-        { rx: -0.18, ry: 0.22, target: 2.75, label: 'Lower Bass' },
+        { rx: -0.22, ry: -0.18, target: 2.85, tol: 0.16, label: 'Upper Bout' },
+        { rx: 0.0, ry: -0.02, target: 3.10, tol: 0.14, label: 'Soundhole Ring' },
+        { rx: 0.24, ry: 0.16, target: 2.65, tol: 0.13, label: 'Lower Treble' },
+        { rx: -0.18, ry: 0.22, target: 2.75, tol: 0.12, label: 'Lower Bass' },
       ],
     },
     {
@@ -58,10 +58,10 @@
       grainColor: 'rgba(92, 48, 16, 0.20)',
       tolerance: 0.10,
       nodes: [
-        { rx: 0.0, ry: -0.24, target: 3.40, label: 'Neck Block' },
-        { rx: -0.24, ry: -0.02, target: 2.95, label: 'Waist Left' },
-        { rx: 0.22, ry: 0.0, target: 2.90, label: 'Waist Right' },
-        { rx: 0.0, ry: 0.24, target: 3.25, label: 'End Block' },
+        { rx: 0.0, ry: -0.24, target: 3.40, tol: 0.11, label: 'Neck Block' },
+        { rx: -0.24, ry: -0.02, target: 2.95, tol: 0.10, label: 'Waist Left' },
+        { rx: 0.22, ry: 0.0, target: 2.90, tol: 0.09, label: 'Waist Right' },
+        { rx: 0.0, ry: 0.24, target: 3.25, tol: 0.08, label: 'End Block' },
       ],
     },
     {
@@ -71,14 +71,18 @@
       grainColor: 'rgba(72, 34, 14, 0.22)',
       tolerance: 0.08,
       nodes: [
-        { rx: -0.20, ry: -0.20, target: 2.55, label: 'Treble Shoulder' },
-        { rx: 0.18, ry: -0.18, target: 2.60, label: 'Bass Shoulder' },
-        { rx: 0.0, ry: 0.04, target: 2.95, label: 'Bridge Patch' },
-        { rx: -0.14, ry: 0.24, target: 2.40, label: 'Lower Rim' },
-        { rx: 0.16, ry: 0.22, target: 2.45, label: 'Fan Brace' },
+        { rx: -0.20, ry: -0.20, target: 2.55, tol: 0.09, label: 'Treble Shoulder' },
+        { rx: 0.18, ry: -0.18, target: 2.60, tol: 0.08, label: 'Bass Shoulder' },
+        { rx: 0.0, ry: 0.04, target: 2.95, tol: 0.07, label: 'Bridge Patch' },
+        { rx: -0.14, ry: 0.24, target: 2.40, tol: 0.06, label: 'Lower Rim' },
+        { rx: 0.16, ry: 0.22, target: 2.45, tol: 0.05, label: 'Fan Brace' },
       ],
     },
   ];
+
+  function getNodeTolerance(plate, node) {
+    return typeof node.tol === 'number' ? node.tol : plate.tolerance;
+  }
 
   // --- Audio (Web Audio API acoustic plucks) ---
   let audioCtx = null;
@@ -258,9 +262,10 @@
     const bins = getSortingBins();
     if (!bins) return;
 
+    const tol = getNodeTolerance(plate, node);
     const { measuredMm } = getVernierReading();
     const diff = Math.abs(measuredMm - node.target);
-    const withinTolerance = diff <= plate.tolerance;
+    const withinTolerance = diff <= tol;
     const bin = choice === 'accept' ? bins.accept : bins.reject;
     const cx = bin.x + bin.w * 0.5;
     const cy = bin.y + bin.h * 0.5;
@@ -375,7 +380,7 @@
       batt > 50 ? '#69b578' : batt > 20 ? '#e2a44c' : '#d06253';
     readoutTarget.textContent = `${node.target.toFixed(2)} mm`;
     readoutCurrent.textContent = `${state.jawMm.toFixed(2)} mm`;
-    readoutTol.textContent = `±${plate.tolerance.toFixed(2)} mm`;
+    readoutTol.textContent = `±${getNodeTolerance(plate, node).toFixed(2)} mm`;
   }
 
   function startGame() {
@@ -474,9 +479,10 @@
       return;
     }
 
+    const tol = getNodeTolerance(plate, node);
     const { measuredMm } = getVernierReading();
     const diff = Math.abs(measuredMm - node.target);
-    const withinTolerance = diff <= plate.tolerance;
+    const withinTolerance = diff <= tol;
     const ratio = diff / plate.tolerance;
     const accuracy = Math.max(0, Math.min(100, (1 - diff / (plate.tolerance * 3)) * 100));
 
@@ -1547,10 +1553,10 @@
     ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(node.label, x + 12, y + 74);
 
-    // Prominent target width display
+    // Prominent target width & tolerance display
     ctx.fillStyle = '#c7b59a';
     ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('TARGET WIDTH', x + 12, y + 92);
+    ctx.fillText(`TARGET  ·  ±${getNodeTolerance(plate, node).toFixed(2)} mm`, x + 12, y + 92);
 
     ctx.fillStyle = '#f0ca72';
     ctx.font = '700 18px "Segoe UI", system-ui, sans-serif';
