@@ -58,10 +58,12 @@
       grainColor: 'rgba(92, 48, 16, 0.20)',
       tolerance: 0.10,
       nodes: [
-        { rx: 0.0, ry: -0.24, target: 3.40, tol: 0.11, label: 'Neck Block' },
-        { rx: -0.24, ry: -0.02, target: 2.95, tol: 0.10, label: 'Waist Left' },
-        { rx: 0.22, ry: 0.0, target: 2.90, tol: 0.09, label: 'Waist Right' },
-        { rx: 0.0, ry: 0.24, target: 3.25, tol: 0.08, label: 'End Block' },
+        { rx: -0.24, ry: -0.20, target: 3.40, tol: 0.11, label: 'Neck Block' },
+        { rx: 0.22, ry: -0.18, target: 3.15, tol: 0.10, label: 'Upper Bout' },
+        { rx: -0.26, ry: -0.01, target: 2.95, tol: 0.10, label: 'Waist Left' },
+        { rx: 0.24, ry: 0.01, target: 2.90, tol: 0.09, label: 'Waist Right' },
+        { rx: -0.18, ry: 0.22, target: 3.05, tol: 0.08, label: 'Lower Rim' },
+        { rx: 0.18, ry: 0.22, target: 3.25, tol: 0.08, label: 'End Block' },
       ],
     },
     {
@@ -1718,9 +1720,67 @@
     ctx.restore();
   }
 
+  function drawLevel2WorkshopOverlay() {
+    if (state.plateIndex !== 1 || state.mode !== 'playing') return;
+    const b = getPlateBounds();
+    ctx.save();
+
+    // Split lane horizontal brass divider bar across the soundboard bench
+    const midY = b.cy;
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.38)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(b.cx - b.w * 0.56, midY);
+    ctx.lineTo(b.cx + b.w * 0.56, midY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Lane badges (Upper / Lower)
+    ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(240, 202, 114, 0.78)';
+    ctx.textAlign = 'left';
+    ctx.fillText('LANE A · UPPER', b.cx - b.w * 0.54, b.cy - b.h * 0.34);
+    ctx.fillText('LANE B · LOWER', b.cx - b.w * 0.54, b.cy + b.h * 0.34);
+
+    // Station markers (Station 1 & Station 2)
+    const drawStationBadge = (sx, sy, label) => {
+      ctx.fillStyle = 'rgba(28, 20, 14, 0.85)';
+      ctx.strokeStyle = 'rgba(212, 166, 74, 0.6)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(sx - 36, sy - 11, 72, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f0ca72';
+      ctx.font = '700 9.5px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, sx, sy + 0.5);
+    };
+    drawStationBadge(b.cx - b.w * 0.25, b.cy - b.h * 0.52, 'STATION 1');
+    drawStationBadge(b.cx + b.w * 0.25, b.cy - b.h * 0.52, 'STATION 2');
+
+    // Brass clamp obstacle markers flanking the center waist
+    const drawClamp = (cx, cy) => {
+      ctx.fillStyle = '#3b2413';
+      ctx.strokeStyle = '#d4a64a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - 8, cy - 14, 16, 28, 4);
+      ctx.fill();
+      ctx.stroke();
+    };
+    drawClamp(b.cx - b.w * 0.52, midY);
+    drawClamp(b.cx + b.w * 0.52, midY);
+
+    ctx.restore();
+  }
+
   function render() {
     drawWorkbenchBackground();
     drawSoundboardPlate();
+    drawLevel2WorkshopOverlay();
     drawMeasurementNodes();
     drawEffects();
     if (state.mode === 'playing') {
