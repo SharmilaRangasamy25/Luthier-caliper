@@ -1293,7 +1293,7 @@
       state.timeLeft = Math.max(0, state.timeLeft - dt);
       const isDashing =
         (state.keys.has('ShiftLeft') || state.keys.has('ShiftRight')) &&
-        (state.battery > 0 || state.batteryB > 0);
+        (state.battery + state.batteryB) >= 5;
       const baseDrain = state.plateIndex === 0 ? 0.4 : 0.85;
       const dashDrain = isDashing ? 11.0 : 0;
 
@@ -1316,7 +1316,7 @@
     }
 
     // Keyboard caliper movement (hold Shift for high-speed dash using battery)
-    const dashBoost = (state.keys.has('ShiftLeft') || state.keys.has('ShiftRight')) && (state.battery > 0 || state.batteryB > 0) ? 1.9 : 1;
+    const dashBoost = (state.keys.has('ShiftLeft') || state.keys.has('ShiftRight')) && (state.battery + state.batteryB) >= 5 ? 1.9 : 1;
     const speed = 320 * dashBoost;
     let movedByKey = false;
     if (state.keys.has('KeyA') || state.keys.has('ArrowLeft')) {
@@ -1349,7 +1349,9 @@
     state.binFlash.reject = Math.max(0, state.binFlash.reject - dt * 3.5);
 
     // Continuous smooth jaw slider movement via held keys (strictly clamped)
-    const jawSpeed = 0.75; // mm per second
+    const canDash = (state.battery + state.batteryB) >= 5;
+    const isJawDashing = (state.keys.has('ShiftLeft') || state.keys.has('ShiftRight')) && canDash;
+    const jawSpeed = isJawDashing ? 1.65 : 0.75; // mm per second
     if (state.keys.has('ArrowUp') || state.keys.has('KeyE')) {
       state.targetJawMm = clampMm(state.targetJawMm + jawSpeed * dt);
     }
