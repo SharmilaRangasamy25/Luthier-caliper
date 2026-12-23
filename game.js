@@ -407,6 +407,7 @@
     state.battery = 100;
     state.jawMm = 2.80;
     state.targetJawMm = 2.80;
+    delete btnPlay.dataset.action;
 
     overlayMain.hidden = false;
     overlayInstructions.hidden = true;
@@ -648,6 +649,7 @@
     if (e.code === 'Space') {
       e.preventDefault();
       if (state.mode === 'playing') attemptMeasurement();
+      else if (state.mode === 'level_complete') startNextLevel();
       else if (state.mode === 'title' || state.mode === 'complete') startGame();
     } else if (e.code === 'ArrowUp' || e.code === 'KeyE') {
       adjustJaw(0.05);
