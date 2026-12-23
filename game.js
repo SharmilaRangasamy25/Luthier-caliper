@@ -148,6 +148,7 @@
     floatingTexts: [],
     nodeResults: [], // per node on current plate
     dustMotes: [],
+    draggingSlider: false,
     bgCanvas: document.createElement('canvas'),
     bgDirty: true,
     time: 0,
@@ -183,6 +184,28 @@
       x: b.cx + node.rx * b.w,
       y: b.cy + node.ry * b.h,
     };
+  }
+
+  function getBenchCaliperRect() {
+    const w = Math.min(state.width - 48, 520);
+    const h = 76;
+    const x = (state.width - w) * 0.5;
+    const y = state.height - h - 18;
+    const scaleX = x + 64;
+    const scaleW = w - 160;
+    return { x, y, w, h, scaleX, scaleW };
+  }
+
+  function setJawFromBenchPointer(px) {
+    const r = getBenchCaliperRect();
+    const norm = Math.max(0, Math.min(1, (px - r.scaleX) / r.scaleW));
+    state.jawMm = state.minMm + norm * (state.maxMm - state.minMm);
+    readoutCurrent.textContent = `${state.jawMm.toFixed(2)} mm`;
+  }
+
+  function isInsideBenchCaliper(px, py) {
+    const r = getBenchCaliperRect();
+    return px >= r.x - 8 && px <= r.x + r.w + 8 && py >= r.y - 26 && py <= r.y + r.h + 8;
   }
 
   function getCurrentPlate() {
@@ -386,6 +409,9 @@
     state.pointer.x = e.clientX - rect.left;
     state.pointer.y = e.clientY - rect.top;
     state.pointer.active = true;
+    if (state.draggingSlider) {
+      setJawFromBenchPointer(state.pointer.x);
+    }
   });
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -394,7 +420,18 @@
     state.pointer.y = e.clientY - rect.top;
     state.caliper.x = state.pointer.x;
     state.caliper.y = state.pointer.y;
-    if (state.mode === 'playing') attemptMeasurement();
+    if (state.mode !== 'playing') return;
+
+    if (isInsideBenchCaliper(state.pointer.x, state.pointer.y)) {
+      state.draggingSlider = true;
+      setJawFromBenchPointer(state.pointer.x);
+    } else {
+      attemptMeasurement();
+    }
+  });
+
+  window.addEventListener('pointerup', () => {
+    state.draggingSlider = false;
   });
 
   canvas.addEventListener('wheel', (e) => {
@@ -1087,13 +1124,166 @@
     }
   }
 
+  function drawBenchCaliper() {
+    const r = getBenchCaliperRect();
+    const norm = (state.jawMm - state.minMm) / (state.maxMm - state.minMm);
+    const sliderX = r.scaleX + norm * r.scaleW;
+    const beamY = r.y + 22;
+    const beamH = 26;
+
+    ctx.save();
+
+    // Soft cast shadow on workbench
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.beginPath();
+    ctx.roundRect(r.x - 4, beamY + 6, r.w + 8, beamH + 8, 8);
+    ctx.fill();
+
+    // Fixed Jaw (Left, solid brushed steel/brass)
+    const fixedGrad = ctx.createLinearGradient(r.x + 26, beamY - 26, r.x + 64, beamY + beamH);
+    fixedGrad.addColorStop(0, '#f0d28a');
+    fixedGrad.addColorStop(0.5, '#c7973c');
+    fixedGrad.addColorStop(1, '#8c6520');
+    ctx.fillStyle = fixedGrad;
+    ctx.beginPath();
+    ctx.moveTo(r.scaleX - 30, beamY);
+    ctx.lineTo(r.scaleX, beamY);
+    ctx.lineTo(r.scaleX, beamY - 24);
+    ctx.lineTo(r.scaleX - 10, beamY - 26);
+    ctx.lineTo(r.scaleX - 30, beamY - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(40, 26, 10, 0.65)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Main Measurement Scale Beam
+    const beamGrad = ctx.createLinearGradient(0, beamY, 0, beamY + beamH);
+    beamGrad.addColorStop(0, '#e3e6e8');
+    beamGrad.addColorStop(0.5, '#bfc6ca');
+    beamGrad.addColorStop(1, '#8e969b');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.roundRect(r.scaleX - 34, beamY, r.w - 30, beamH, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#3c4246';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Etched Millimeter Scale Ticks (2.0 to 4.0 mm)
+    ctx.strokeStyle = '#24292c';
+    ctx.fillStyle = '#1f2326';
+    ctx.font = '600 9px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    const steps = 40; // 0.05 mm per tick
+    for (let i = 0; i <= steps; i++) {
+      const tx = r.scaleX + (i / steps) * r.scaleW;
+      const isMajor = i % 10 === 0;
+      const isMid = i % 5 === 0;
+      const tickH = isMajor ? 11 : isMid ? 7 : 4;
+      ctx.lineWidth = isMajor ? 1.4 : 0.85;
+      ctx.beginPath();
+      ctx.moveTo(tx, beamY + 1);
+      ctx.lineTo(tx, beamY + 1 + tickH);
+      ctx.stroke();
+      if (isMajor) {
+        const val = (state.minMm + (i / steps) * (state.maxMm - state.minMm)).toFixed(1);
+        ctx.fillText(val, tx, beamY + 21);
+      }
+    }
+
+    // Movable Jaw (Right, slides with measurement)
+    const jawGrad = ctx.createLinearGradient(sliderX, beamY - 26, sliderX + 26, beamY + beamH);
+    jawGrad.addColorStop(0, '#f3d893');
+    jawGrad.addColorStop(0.5, '#c9973b');
+    jawGrad.addColorStop(1, '#855f1d');
+    ctx.fillStyle = jawGrad;
+    ctx.beginPath();
+    ctx.moveTo(sliderX, beamY);
+    ctx.lineTo(sliderX + 26, beamY);
+    ctx.lineTo(sliderX + 26, beamY - 8);
+    ctx.lineTo(sliderX + 8, beamY - 26);
+    ctx.lineTo(sliderX, beamY - 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(40, 26, 10, 0.7)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Knurled Brass Slider Carriage
+    const carW = 36;
+    const carX = sliderX - 6;
+    const carGrad = ctx.createLinearGradient(0, beamY - 4, 0, beamY + beamH + 14);
+    carGrad.addColorStop(0, state.draggingSlider ? '#ffe08c' : '#e8be63');
+    carGrad.addColorStop(0.6, '#b8832c');
+    carGrad.addColorStop(1, '#7a5418');
+    ctx.fillStyle = carGrad;
+    ctx.beginPath();
+    ctx.roundRect(carX, beamY - 3, carW, beamH + 16, 5);
+    ctx.fill();
+    ctx.strokeStyle = '#3a250b';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // Slider indicator hairline
+    ctx.strokeStyle = '#d04a38';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(sliderX, beamY - 1);
+    ctx.lineTo(sliderX, beamY + 12);
+    ctx.stroke();
+
+    // Knurled thumbwheel ridges
+    ctx.strokeStyle = 'rgba(48, 30, 10, 0.45)';
+    ctx.lineWidth = 1;
+    for (let k = 6; k <= 26; k += 4) {
+      ctx.beginPath();
+      ctx.moveTo(carX + k, beamY + beamH + 3);
+      ctx.lineTo(carX + k, beamY + beamH + 10);
+      ctx.stroke();
+    }
+
+    // Measurement Display Housing (Right end of bench caliper)
+    const dispX = r.x + r.w - 92;
+    const dispY = beamY - 4;
+    const dispW = 86;
+    const dispH = beamH + 8;
+    ctx.fillStyle = '#1b140f';
+    ctx.beginPath();
+    ctx.roundRect(dispX, dispY, dispW, dispH, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#d4a64a';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f0ca72';
+    ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${state.jawMm.toFixed(2)}`, dispX + dispW * 0.5 - 8, dispY + dispH * 0.5);
+    ctx.fillStyle = '#c7b59a';
+    ctx.font = '600 9px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText('mm', dispX + dispW - 14, dispY + dispH * 0.5 + 1);
+
+    // Subtle label under beam
+    ctx.fillStyle = 'rgba(244, 235, 217, 0.55)';
+    ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('DRAG SLIDER OR SCROLL TO SET JAW', r.scaleX - 30, beamY + beamH + 22);
+
+    ctx.restore();
+  }
+
   function render() {
     drawWorkbenchBackground();
     drawSoundboardPlate();
     drawMeasurementNodes();
     drawEffects();
     if (state.mode === 'playing') {
-      drawCaliper();
+      drawBenchCaliper();
+      if (!state.draggingSlider) {
+        drawCaliper();
+      }
     }
   }
 
