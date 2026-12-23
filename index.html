@@ -58,7 +58,8 @@
 
       <div class="header-actions">
         <button id="btn-sound" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
-        <button id="btn-restart" class="icon-btn" type="button" title="Restart Workshop" aria-label="Restart Workshop">↻</button>
+        <button id="btn-menu" class="icon-btn" type="button" title="Main Menu" aria-label="Main Menu">⌂</button>
+        <button id="btn-restart" class="icon-btn" type="button" title="Restart Level" aria-label="Restart Level">↻</button>
       </div>
     </header>
 
@@ -88,29 +89,29 @@
             Calibrate three handcrafted acoustic soundboards using your brass dial caliper. Match each blueprint thickness within tolerance to earn the highest precision score.
           </p>
 
-          <!-- Level Information -->
+          <!-- Level Information / Direct Level Selection -->
           <div class="level-list" id="level-list">
-            <div class="level-pill">
+            <button class="level-pill" type="button" data-level="0">
               <span class="level-num">I</span>
               <div class="level-meta">
                 <strong>Sitka Spruce Top</strong>
-                <span>4 nodes · ±0.14 mm</span>
+                <span>4 nodes · 90s · ±0.12–0.16 mm</span>
               </div>
-            </div>
-            <div class="level-pill">
+            </button>
+            <button class="level-pill" type="button" data-level="1">
               <span class="level-num">II</span>
               <div class="level-meta">
                 <strong>Flamed Maple Back</strong>
                 <span>6 nodes · 55s · ±0.06–0.09 mm</span>
               </div>
-            </div>
-            <div class="level-pill">
+            </button>
+            <button class="level-pill" type="button" data-level="2">
               <span class="level-num">III</span>
               <div class="level-meta">
                 <strong>Western Red Cedar</strong>
-                <span>5 nodes · ±0.08 mm</span>
+                <span>5 nodes · 45s · ±0.05–0.09 mm</span>
               </div>
-            </div>
+            </button>
           </div>
 
           <div class="overlay-metrics" id="overlay-metrics" hidden>

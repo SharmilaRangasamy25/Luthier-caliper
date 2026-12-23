@@ -36,6 +36,7 @@
   const btnInstructions = document.getElementById('btn-instructions');
   const btnBack = document.getElementById('btn-back');
   const btnSound = document.getElementById('btn-sound');
+  const btnMenu = document.getElementById('btn-menu');
   const btnRestart = document.getElementById('btn-restart');
 
   // --- Workshop Plate Definitions ---
@@ -427,10 +428,15 @@
     readoutTol.textContent = `±${getNodeTolerance(plate, node).toFixed(2)} mm`;
   }
 
-  function startGame() {
+  function getLevelTime(levelIndex) {
+    return levelIndex === 1 ? 55 : levelIndex >= 2 ? 45 : 90;
+  }
+
+  function startGame(levelIndex = 0) {
     ensureAudio();
+    const idx = typeof levelIndex === 'number' ? Math.max(0, Math.min(PLATES.length - 1, levelIndex)) : 0;
     state.mode = 'playing';
-    state.plateIndex = 0;
+    state.plateIndex = idx;
     state.nodeIndex = 0;
     state.score = 0;
     state.streak = 0;
@@ -444,11 +450,23 @@
     state.rejectedCount = 0;
     state.correctCount = 0;
     state.incorrectCount = 0;
-    state.timeLeft = 90;
+    state.timeLeft = getLevelTime(idx);
     state.battery = 100;
     state.batteryB = 100;
     state.jawMm = 2.80;
     state.targetJawMm = 2.80;
+    state.caliper.x = state.width * 0.5;
+    state.caliper.y = state.height * 0.5;
+    state.pointer.x = state.caliper.x;
+    state.pointer.y = state.caliper.y;
+    state.caliper.pulse = 0;
+    state.draggingSlider = false;
+    state.stringHitCooldown = 0;
+    state.stringVibrate = 0;
+    state.binFlash.accept = 0;
+    state.binFlash.reject = 0;
+    batteryWarned = false;
+    lastTickStep = -1;
     delete btnPlay.dataset.action;
 
     overlayMain.hidden = false;
@@ -456,6 +474,24 @@
     overlay.classList.add('hidden');
     syncHUD();
     playPluck(330, 0.35, 0.10);
+  }
+
+  function showMainMenu() {
+    state.mode = 'title';
+    state.draggingSlider = false;
+    state.keys.clear();
+    overlayMain.hidden = false;
+    overlayInstructions.hidden = true;
+    overlayKicker.textContent = 'Acoustic Workshop';
+    overlayTitle.textContent = 'LUTHIER CALIPER';
+    overlaySubtitle.textContent = 'Precision Measurement Challenge';
+    overlayCopy.textContent =
+      'Calibrate three handcrafted acoustic soundboards using your brass dial caliper. Select a level below or press Play Game.';
+    levelList.hidden = false;
+    overlayMetrics.hidden = true;
+    delete btnPlay.dataset.action;
+    btnPlay.textContent = 'Play Game';
+    overlay.classList.remove('hidden');
   }
 
   function showLevelComplete(completedIndex) {
@@ -729,9 +765,9 @@
 
   btnPlay.addEventListener('click', () => {
     if (btnPlay.dataset.action === 'next-level') startNextLevel();
-    else startGame();
+    else startGame(0);
   });
-  btnPlayFromHelp.addEventListener('click', startGame);
+  btnPlayFromHelp.addEventListener('click', () => startGame(0));
   btnInstructions.addEventListener('click', () => {
     overlayMain.hidden = true;
     overlayInstructions.hidden = false;
@@ -740,7 +776,14 @@
     overlayInstructions.hidden = true;
     overlayMain.hidden = false;
   });
-  btnRestart.addEventListener('click', startGame);
+  btnMenu.addEventListener('click', showMainMenu);
+  btnRestart.addEventListener('click', () => startGame(state.plateIndex));
+  levelList.querySelectorAll('.level-pill[data-level]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.level) || 0;
+      startGame(idx);
+    });
+  });
   btnSound.addEventListener('click', () => {
     soundEnabled = !soundEnabled;
     btnSound.textContent = soundEnabled ? '🔊' : '🔇';
