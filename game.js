@@ -1764,12 +1764,22 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Lane badges (Upper / Lower)
-    ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(240, 202, 114, 0.78)';
+    // Lane badges (Upper / Lower) with active highlight
+    const activeLane = state.nodeIndex % 2 === 0 ? 'A' : 'B';
+    ctx.font = '700 10.5px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('LANE A · UPPER', b.cx - b.w * 0.54, b.cy - b.h * 0.34);
-    ctx.fillText('LANE B · LOWER', b.cx - b.w * 0.54, b.cy + b.h * 0.34);
+    ctx.fillStyle = activeLane === 'A' ? '#7ae08c' : 'rgba(240, 202, 114, 0.55)';
+    ctx.fillText(
+      activeLane === 'A' ? '▸ LANE A · UPPER (ACTIVE)' : 'LANE A · UPPER',
+      b.cx - b.w * 0.54,
+      b.cy - b.h * 0.34
+    );
+    ctx.fillStyle = activeLane === 'B' ? '#7ae08c' : 'rgba(240, 202, 114, 0.55)';
+    ctx.fillText(
+      activeLane === 'B' ? '▸ LANE B · LOWER (ACTIVE)' : 'LANE B · LOWER',
+      b.cx - b.w * 0.54,
+      b.cy + b.h * 0.34
+    );
 
     // Station markers (Station 1 & Station 2)
     const drawStationBadge = (sx, sy, label) => {
